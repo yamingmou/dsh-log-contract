@@ -1,7 +1,7 @@
 /**
  * test/identity-register.test.mjs —— scripts/identity-register.mjs 的回归用例
  *
- * ID2「号可验」的**发布前一步**是"用产物实算摘要并登记"。本套件钉住该工具的四条行为
+ * ID2/ID6「号可验 / 包内容摘要」的**发布前一步**是"用产物实算摘要并登记"。本套件钉住该工具的四条行为
  * 边界 + 一条集成反例（全部在临时目录里跑**真实副本**，⛔ 不改仓）：
  *
  *   ① 幂等：同版本 `--print` 连跑两次 ⇒ 摘要/文件数/登记表路径完全一致，登记表字节与条目数不变；
@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeRuntimeDigest, IDENTITY_REGISTRY, IDENTITY_FAMILY } from '../lib/identity.js';
+import { computeRuntimeDigest, computePackageDigest, IDENTITY_REGISTRY, IDENTITY_FAMILY } from '../lib/identity.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REGISTER_SCRIPT = path.join(ROOT, 'scripts', 'identity-register.mjs');
@@ -63,7 +63,7 @@ const DEFAULT_RUNTIME = {
  */
 function makePackage({ version = '1.0.0', runtime = DEFAULT_RUNTIME, registry = null } = {}) {
   const root = mkTmp('dsh-idreg-');
-  writeFile(root, 'package.json', JSON.stringify({ name: 'fixture-pkg', version, type: 'module' }, null, 2) + '\n');
+  writeFile(root, 'package.json', JSON.stringify({ name: 'fixture-pkg', version, type: 'module', files: ['lib/**/*.js', 'bin/**/*.mjs', 'docs/**/*.md'] }, null, 2) + '\n');
   for (const [rel, text] of Object.entries(runtime)) writeFile(root, rel, text);
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   // 真实脚本 + 真实 identity 模块（脚本 import '../lib/identity.js' ⇒ 跑夹具自己的副本）
@@ -95,14 +95,15 @@ describe('① 幂等：同版本 --print 连跑两次', () => {
   it('两次输出逐字段一致（version/digest/files/registry），登记表条目数与字节不变', () => {
     const root = makePackage();
     const first = parseJsonOut(runRegister(root, ['--print', '1.0.0']));
-    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: first.digest }]), null, 2) + '\n');
+    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: first.runtimeDigest, packageDigest: first.packageDigest }]), null, 2) + '\n');
     const before = readText(registryFile(root));
 
     const a = parseJsonOut(runRegister(root, ['--print', '1.0.0']));
     const b = parseJsonOut(runRegister(root, ['--print', '1.0.0']));
     expect(b).toEqual(a);
-    expect(a.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(a.files).toBe(Object.keys(DEFAULT_RUNTIME).length + 1); // + 夹具里复制的 lib/identity.js
+    expect(a.runtimeDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(a.packageDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(a.runtimeFiles).toBe(Object.keys(DEFAULT_RUNTIME).length + 1); // + 夹具里复制的 lib/identity.js
     expect(a.registry).toBe(IDENTITY_REGISTRY);
     // 登记表：字节与条目数都不变（--print 连跑不产生第二份条目）
     expect(readText(registryFile(root))).toBe(before);
@@ -124,11 +125,11 @@ describe('① 幂等：同版本 --print 连跑两次', () => {
   });
 });
 
-describe('② 同号摘要变化告警（ID1 视角；临时副本模拟同号改代码）', () => {
-  it('改一个 lib 文件 ⇒ 输出"同号摘要变化 … 应先换号"，且仍只保留一条该版本条目', () => {
+describe('② 同号摘要变化告警（ID2/ID6 视角；临时副本模拟同号改代码/改文档）', () => {
+  it('改一个 lib 文件 ⇒ 输出"同号摘要变化 … 应先换号"，两组摘要都更新且仍只保留一条该版本条目', () => {
     const root = makePackage();
-    const registered = parseJsonOut(runRegister(root, ['--print'])).digest;
-    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: registered }]), null, 2) + '\n');
+    const first = parseJsonOut(runRegister(root, ['--print']));
+    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: first.runtimeDigest, packageDigest: first.packageDigest }]), null, 2) + '\n');
 
     // 同号改代码（只在临时副本里改；仓本体不动）
     writeFile(root, 'lib/a.js', 'export const a = 2; // 同号改代码\n');
@@ -137,24 +138,40 @@ describe('② 同号摘要变化告警（ID1 视角；临时副本模拟同号�
     expect(res.status).toBe(0);
     expect(output).toContain('同号摘要变化');
     expect(output).toContain('应先换号');
-    expect(output).toContain(registered); // 旧摘要出现在告警里（人可核对）
+    expect(output).toContain(first.runtimeDigest); // 旧运行摘要出现在告警里（人可核对）
 
     const entries = entriesOf(root);
     expect(entries).toHaveLength(1); // 不新增同号第二条（ID1 一物一号）
-    const now = parseJsonOut(runRegister(root, ['--print', '1.0.0'])).digest;
-    expect(entries[0].digest).toBe(now); // 记录的行为：按显式指令覆盖为实算摘要
-    expect(entries[0].digest).not.toBe(registered);
+    const now = parseJsonOut(runRegister(root, ['--print', '1.0.0']));
+    expect(entries[0].digest).toBe(now.runtimeDigest);      // 旧字段 = 运行身份
+    expect(entries[0].runtimeDigest).toBe(now.runtimeDigest);
+    expect(entries[0].packageDigest).toBe(now.packageDigest);
+    expect(entries[0].digest).not.toBe(first.runtimeDigest);
   });
 
-  it('反例（防噪音）：只改文档/测试、不动运行时代码 ⇒ 摘要不变、无告警', () => {
+  it('反例（防噪音）：只改测试（不入包、非运行代码）⇒ 两组摘要都不变、无告警', () => {
     const root = makePackage();
-    const digest = parseJsonOut(runRegister(root, ['--print'])).digest;
-    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest }]), null, 2) + '\n');
-    writeFile(root, 'docs/README.md', '# only docs\n');
+    const first = parseJsonOut(runRegister(root, ['--print']));
+    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: first.runtimeDigest, packageDigest: first.packageDigest }]), null, 2) + '\n');
     writeFile(root, 'test/x.test.mjs', '// only test\n');
     const res = runRegister(root, ['1.0.0']);
     expect(`${res.stdout}${res.stderr}`).not.toContain('同号摘要变化');
-    expect(entriesOf(root)[0].digest).toBe(digest);
+    expect(entriesOf(root)[0].runtimeDigest).toBe(first.runtimeDigest);
+    expect(entriesOf(root)[0].packageDigest).toBe(first.packageDigest);
+  });
+
+  it('正例（ID6 口径）：只改文档 ⇒ 运行身份不变、有"包内容变化"告警（同号改包内容要拦）', () => {
+    const root = makePackage();
+    const first = parseJsonOut(runRegister(root, ['--print']));
+    writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version: '1.0.0', digest: first.runtimeDigest, packageDigest: first.packageDigest }]), null, 2) + '\n');
+    writeFile(root, 'docs/README.md', '# only docs\n');
+    const res = runRegister(root, ['1.0.0']);
+    const output = `${res.stdout ?? ''}${res.stderr ?? ''}`;
+    expect(output).toContain('同号摘要变化');
+    expect(output).toContain('包内容');
+    const after = entriesOf(root)[0];
+    expect(after.runtimeDigest).toBe(first.runtimeDigest);   // 运行时不变
+    expect(after.packageDigest).not.toBe(first.packageDigest); // 包内容变了
   });
 });
 
@@ -168,8 +185,9 @@ describe('③ --print 只打印不写', () => {
 
     const res = runRegister(root, ['--print', '1.0.0']);
     const payload = parseJsonOut(res);
-    expect(payload.digest).not.toBe(stale); // 打印的是实算摘要
-    expect(payload.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(payload.runtimeDigest).not.toBe(stale); // 打印的是实算摘要
+    expect(payload.runtimeDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(payload.packageDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     // 没写：内容/sha 不变；也没走写路径（过期摘要不会触发写路径告警）
     expect(readText(registryFile(root))).toBe(before);
     expect(sha256File(registryFile(root))).toBe(beforeSha);
@@ -182,7 +200,8 @@ describe('③ --print 只打印不写', () => {
     const root = makePackage();
     expect(fs.existsSync(registryFile(root))).toBe(false);
     const payload = parseJsonOut(runRegister(root, ['--print']));
-    expect(payload.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(payload.runtimeDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(payload.packageDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(fs.existsSync(registryFile(root))).toBe(false);
   });
 });
@@ -217,7 +236,7 @@ function makeCliPackage({ version = '0.0.1', registry }) {
   const root = mkTmp('dsh-idreg-cli-');
   fs.cpSync(path.join(ROOT, 'lib'), path.join(root, 'lib'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'bin'), path.join(root, 'bin'), { recursive: true });
-  writeFile(root, 'package.json', JSON.stringify({ name: 'fixture-pkg', version, type: 'module' }, null, 2) + '\n');
+  writeFile(root, 'package.json', JSON.stringify({ name: 'fixture-pkg', version, type: 'module', files: ['lib/**/*.js', 'bin/**/*.mjs'] }, null, 2) + '\n');
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
   writeFile(root, IDENTITY_REGISTRY, JSON.stringify(registry, null, 2) + '\n');
   writeFile(root, 's.jsonl', JSON.stringify({ type: 'session', version: 4, id: 'x', createdAt: 1 }) + '\n');
@@ -240,7 +259,8 @@ describe('⑤ 集成反例：伪造旧摘要 ⇒ check --json identity.ok=false'
     // 正例对照：先建夹具（lib/+bin/ 已复制）再算实算摘要回写 ⇒ identity 绿（证明下面的红不是恒红）
     const good = makeCliPackage({ version, registry: registryWith([]) });
     const goodDigest = computeRuntimeDigest({ root: good }).digest;
-    writeFile(good, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version, digest: goodDigest }]), null, 2) + '\n');
+    const goodPkg = computePackageDigest({ root: good }).packageDigest;
+    writeFile(good, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version, digest: goodDigest, packageDigest: goodPkg }]), null, 2) + '\n');
     const positive = runCheckJson(good).payload;
     expect(positive.identity.ok).toBe(true);
     expect(positive.identity.findings).toEqual([]);
@@ -248,6 +268,8 @@ describe('⑤ 集成反例：伪造旧摘要 ⇒ check --json identity.ok=false'
     // 反例：伪造"旧摘要"（同一版本号、第二份内容）
     const forged = 'sha256:forgedoldforgedoldforgedoldforgedoldforgedoldforgedoldforged';
     const bad = makeCliPackage({ version, registry: registryWith([{ version, digest: forged }]) });
+    const badPkg = computePackageDigest({ root: bad }).packageDigest;
+    writeFile(bad, IDENTITY_REGISTRY, JSON.stringify(registryWith([{ version, digest: forged, packageDigest: badPkg }]), null, 2) + '\n');
     const { res, payload } = runCheckJson(bad);
     expect(payload.identity.ok).toBe(false);
     const id2 = payload.identity.findings.find((f) => f.id === 'ID2');

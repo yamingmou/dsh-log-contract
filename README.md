@@ -184,7 +184,7 @@ dispatched by `family` and must not be merged by bare id.
 |---|---|---|---|
 | **log contract** | **57** | persisted session logs: frames (Z), header (H), storage rows (R), envelope/`seq` (E), surface (S), client engine (T/M/I), wire order (W), markers (P), concurrency (C), migration (G), archive (A) | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
 | **error-expression** | **6** (E1–E6) | error handling as a contract: one code with many causes, constant messages, terminal-word misuse, swallowed `cause`, unconditional success, claimed-but-unenforced invariants | [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md) |
-| **version-identity** | **2** (ID1–ID2) | *is the artifact you run the one the version promises?* ID1 one version ↔ one digest; ID2 the digest is computed from the artifact and bound to `package.json.version` | [docs/interface-versioning.md](docs/interface-versioning.md) |
+| **version-identity** | **3** (ID1–ID2, ID6) | *is the artifact you run the one the version promises?* ID1 one version ↔ one digest; ID2 the runtime digest is computed from the artifact and bound to `package.json.version`; ID6 the **package content** digest (npm pack list) is bound too — same version with changed docs/pack content is red | [docs/interface-versioning.md](docs/interface-versioning.md) |
 | **run-contract** | **7** | *will it silently change while running?* R-1 failure latched; R-2a failed write never marked complete; R-2b withdrawal needs a consumer-readable reason; R-2b-2 initializing ≠ "none"; R-3 missing input ⇒ incompatible; R-5 closed sets exhaustive / open sets tolerant; R-6 side effects idempotent per stable key | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
 Total: **72** assertions (57 + 6 + 2 + 7). The run-contract ids are **not** a contiguous

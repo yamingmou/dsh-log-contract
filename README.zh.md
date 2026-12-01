@@ -163,7 +163,7 @@ pnpm dlx dsh-log-contract contracts
 |---|---|---|---|
 | **日志契约 log contract** | **57** | 持久化日志：帧形状（Z）、header（H）、存储行（R）、事件信封/seq（E）、surface 不变量（S）、客户端引擎（T/M/I）、wire 顺序（W）、插件 marker（P）、并发（C）、迁移预检（G）、归档可还原（A） | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
 | **错误表达 error-expression** | **6**（E1–E6） | 把错误处理当契约：一码多成因、message 常量、终态词误用、cause 被吞、无条件成功、声称但无执行点 | [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md) |
-| **版本同一性 version-identity** | **2**（ID1–ID2） | *跑的是不是声明版本承诺的那一份？* ID1 一物一号（同版本只能对应一个摘要）；ID2 号可验（摘要由产物计算并与版本绑定） | [docs/interface-versioning.md](docs/interface-versioning.md) |
+| **版本同一性 version-identity** | **3**（ID1–ID2、ID6） | *跑的是不是声明版本承诺的那一份？* ID1 一物一号（同版本只能对应一个摘要）；ID2 号可验（运行摘要由产物计算并与版本绑定）；ID6 **包内容摘要**（npm 打包清单）也与版本绑定——同号改文档/包内容 ⇒ 红 | [docs/interface-versioning.md](docs/interface-versioning.md) |
 | **运行时契约 run-contract** | **7** | *跑起来会不会静默变样？* R-1 失败置位不清零；R-2a 写失败不得标完整；R-2b 撤回必须带消费方可读原因；R-2b-2 初始化中 ≠ "没有"；R-3 输入缺失 ⇒ 不兼容；R-5 闭集穷尽 / 开集不穷尽；R-6 同键副作用幂等 | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
 合计 **72** 条断言（57 + 6 + 2 + 7）。run-contract 的 id **不是**连续的 1…7——代码里的 id 是

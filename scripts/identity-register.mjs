@@ -15,12 +15,13 @@
  * - **同号改代码必须换号并重登记**——直接用生产摘要覆盖旧条目会让 ID2 变绿，但那
  *   意味着"同一版本号对应了第二份内容"；因此本工具在检测到**同号摘要不一致**时
  *   会先打印警告（ID1 视角），仍按显式指令覆盖（发布流程必须换号，不要靠覆盖蒙混）；
- * - 反例（必须红）：登记旧摘要/伪造摘要 ⇒ `check --json` 的 `identity.findings` 出 ID2。
+ * - 反例（必须红）：登记旧摘要/伪造摘要 ⇒ `check --json` 的 `identity.findings` 出 ID2（运行身份）
+ *   或 ID6（包内容）；只改文档/包内容却不换号不重登记 ⇒ ID6 红。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeRuntimeDigest, IDENTITY_REGISTRY } from '../lib/identity.js';
+import { computeRuntimeDigest, computePackageDigest, IDENTITY_REGISTRY } from '../lib/identity.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const registryPath = path.join(ROOT, IDENTITY_REGISTRY);
@@ -36,8 +37,14 @@ if (!version || typeof version !== 'string') {
 }
 
 const { digest, files } = computeRuntimeDigest({ root: ROOT });
+const pkgDigest = computePackageDigest({ root: ROOT });
+if (pkgDigest.packageDigest === null) {
+  console.error(`identity-register: 无法取得包内容清单（npm pack --dry-run --json）：${pkgDigest.error ?? 'unknown'}`);
+  process.exit(1);
+}
+const { packageDigest } = pkgDigest;
 if (printOnly) {
-  console.log(JSON.stringify({ version, digest, files: files.length, registry: IDENTITY_REGISTRY }, null, 2));
+  console.log(JSON.stringify({ version, runtimeDigest: digest, packageDigest, runtimeFiles: files.length, packageFiles: pkgDigest.files.length, registry: IDENTITY_REGISTRY }, null, 2));
   process.exit(0);
 }
 
@@ -47,7 +54,7 @@ const registry = fs.existsSync(registryPath)
     schema: 1,
     family: 'version-identity',
     algorithm: 'sha256( sorted(path+sha256(file)) over lib/**/*.js + bin/**/*.mjs )',
-    note: 'IDENTITY 契约登记表：版本 → 运行时代码内容摘要（只含运行身份；文档/测试/机制件不计入）。发布前必须把由产物实算的摘要登记进来（ID2）；同一版本不得出现两个不同摘要（ID1）。本文件随仓入库，但 npm 只打包 docs/**/*.md ⇒ 安装包内不含本表（identity 为 unverifiable）。',
+    note: 'IDENTITY 契约登记表：版本 → 两组摘要。runtimeDigest = 运行身份（lib/**/*.js + bin/**/*.mjs 清单 hash，字段 digest 为其旧别名，语义不变）；packageDigest = 包内容摘要（npm pack --dry-run --json 清单 hash，覆盖 doc/包内文件）。发布前须由产物实算并登记两者（ID2/ID6）；同一版本不得出现两个不同摘要（ID1）。本文件随仓入库，但 npm 只打包 docs/**/*.md ⇒ 安装包内不含本表（identity 为 unverifiable）。',
     entries: [],
   };
 if (!Array.isArray(registry.entries)) registry.entries = [];
@@ -56,21 +63,27 @@ const existing = registry.entries.filter((e) => e.version === version);
 if (existing.length > 1) {
   console.warn(`identity-register: ⚠️ 登记表里 ${version} 已有 ${existing.length} 条（ID1 视角）；本工具只更新第一条，其余请人工清理`);
 }
-if (existing.length > 0 && existing[0].digest !== digest) {
-  console.warn(`identity-register: ⚠️ 同号摘要变化：${version} 登记 ${existing[0].digest} → 实算 ${digest}。`
-    + ' 语义上这是"同一版本号对应了第二份内容"——发布流程应先换号（换号 + 重登记），不要靠覆盖蒙混（ID1/ID2 会指认）。');
+const oldRuntime = existing[0]?.runtimeDigest ?? existing[0]?.digest;
+const oldPackage = existing[0]?.packageDigest ?? null;
+if (existing.length > 0 && (oldRuntime !== digest || oldPackage !== packageDigest)) {
+  console.warn(`identity-register: ⚠️ 同号摘要变化：${version} 运行 ${oldRuntime} → ${digest}；包内容 ${oldPackage} → ${packageDigest}。`
+    + ' 语义上这是"同一版本号对应了第二份内容"——发布流程应先换号（换号 + 重登记），不要靠覆盖蒙混（ID1/ID2/ID6 会指认）。');
 }
 
 if (existing.length > 0) {
-  existing[0].digest = digest;
+  existing[0].digest = digest;               // 旧字段，语义不变（= runtimeDigest）
+  existing[0].runtimeDigest = digest;
+  existing[0].packageDigest = packageDigest;
   existing[0].note = existing[0].note ?? '';
 } else {
   registry.entries.push({
     version,
     digest,
-    note: '由 scripts/identity-register.mjs 登记（运行身份 = lib/**/*.js + bin/**/*.mjs 清单 hash）',
+    runtimeDigest: digest,
+    packageDigest,
+    note: '由 scripts/identity-register.mjs 登记（运行身份 = lib/**/*.js + bin/**/*.mjs 清单 hash；包内容 = npm pack 清单 hash）',
   });
 }
 
 fs.writeFileSync(registryPath, JSON.stringify(registry, null, 2) + '\n');
-console.log(`identity-register: ✅ ${IDENTITY_REGISTRY} ← ${version} ${digest}（${files.length} 个运行时文件）`);
+console.log(`identity-register: ✅ ${IDENTITY_REGISTRY} ← ${version} runtime ${digest}（${files.length} 文件）｜package ${packageDigest}（${pkgDigest.files.length} 文件）`);

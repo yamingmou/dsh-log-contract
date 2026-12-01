@@ -1,3 +1,10 @@
+## [0.3.45] — 2026-12-01
+
+- IDENTITY 新增 **ID-6 包内容摘要**：包内容（`npm pack --dry-run --json` 清单逐文件 sha256 → 排序后再 sha256）也按版本登记；只改文档/包内容而不换号不重登记 ⇒ 红（同号同物）
+- 登记表每版本两组摘要：`runtimeDigest`（运行身份，旧字段 `digest` 保持同值不变）+ `packageDigest`（包内容，只增字段）；`identity --json` 输出两字段与 `ok`（任一不一致 ⇒ 红）
+- `identity-register` 一次计算并写入两组摘要；`check --json` 的 `schemaVersion` 升至 `"7"`（只增字段）
+- 反例口径：只改 README 不换号不重登记 ⇒ 红；改文档 + 升号 + 重登记 ⇒ 绿；runtime 与 package 同变且登记一致 ⇒ 绿
+
 ## [0.3.44] — 2026-11-25
 
 > 文档与可读性修订：不改规则、判定、退出码、`schemaVersion`。

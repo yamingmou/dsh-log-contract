@@ -15,7 +15,7 @@
 >
 > **家族索引**：本文件只含**日志契约**（当前 57 条）。另有独立家族（按 `family` 分派、互不影响）：
 > 错误表达 **error-expression**（E1–E6，见 `docs/ERROR-CONTRACT.md`）、
-> 版本同一性 **version-identity**（ID1/ID2，见 `docs/interface-versioning.md`）、
+> 版本同一性 **version-identity**（ID1/ID2/ID6，见 `docs/interface-versioning.md`）、
 > 运行时契约 **run-contract**（R-3 / R-1 / R-2a / R-2b / R-2b-2 / R-5 / R-6，见 `docs/RUN-CONTRACT.md`）。
 >
 > **版本支持基线（本规则集验证过的版本；权威常量见 `lib/version-support.js` 的 TESTED_BASELINE）**：

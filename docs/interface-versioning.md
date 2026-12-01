@@ -10,7 +10,7 @@
 |---|---|
 | 字段名 | `schemaVersion` |
 | 位置 | `check --json` 报告**顶层**；同值同步进 `validateSessionLog()` 返回对象顶层 |
-| 当前值 | `"6"`（字符串，暂不采用 semver；见下文 v2 / v3 / v4 / v5 / v6） |
+| 当前值 | `"7"`（字符串，暂不采用 semver；见下文 v2–v7） |
 | 覆盖范围 | 仅 `check --json` 这一份报告结构。`prewrite --json` 是**另一份结构**，暂不带本字段（当前 CLI 亦无 `plan` 子命令） |
 
 `schemaVersion` 标记的是**报告结构**（字段集合 / 字段类型 / 字段含义）的版本：
@@ -129,9 +129,23 @@
 
 每个版本的既有键**不删、不改名、不改义**；新段/新家族可整段忽略，新增字段可在段内忽略。
 
+## v7（本版）：IDENTITY ID-6 包内容摘要（兼容递增）
+
+`schemaVersion` 由 `"6"` → `"7"`。**只增字段**：`identity` 段增加 `runtimeDigest` / `packageDigest`，
+登记表条目增加 `packageDigest`（旧字段 `digest` 语义不变，= 运行身份）；既有键与 `ok`/退出码语义不变。
+
+| 键 | 形状 | 说明 |
+|---|---|---|
+| `identity.runtimeDigest` | `sha256:…` | 运行身份（`lib/**/*.js` + `bin/**/*.mjs` 清单 hash；与旧 `digest` 同值） |
+| `identity.packageDigest` | `sha256:…` | **包内容**（`npm pack --dry-run --json` 清单逐文件 sha256 → 排序后再 sha256） |
+| `identity.packageFiles` | `number` | 包内容清单文件数 |
+| `identity.findings[].id` 新增 `ID6` | — | 声明版本缺 `packageDigest`、或登记 ≠ 实算（同号改文档/包内容未重登记、伪造）⇒ 红 |
+
+兼容性：v6 消费者读 v7 报告忽略新增键即可；`identity.ok` 仍是"任一不一致 ⇒ false，不可判定 ⇒ null"。
+
 ## 何时升版
 
-**不兼容才升**（版本号只增，如 `"5"` → `"6"`）：
+**不兼容才升**（版本号只增，如 `"6"` → `"7"`）：
 
 | 变更 | 升版？ |
 |---|---|
@@ -155,7 +169,7 @@
 
 | 报告域 | 命令 | 版本字段 | 备注 |
 |---|---|---|---|
-| 日志契约（session log contract） | `check --json` | 顶层 `schemaVersion`（当前 `"6"`） | 本文正文主要讲这一域 |
+| 日志契约（session log contract） | `check --json` | 顶层 `schemaVersion`（当前 `"7"`） | 本文正文主要讲这一域 |
 | 运行时契约（run-contract） | 断言接口（`docs/RUN-CONTRACT.md`） | `family: "run-contract"`（`check --json` 的 `runContract` 段只给规则目录） | 与日志契约**互不影响**：断言不改 `ok`/退出码 |
 | 错误表达契约（error-expression） | `error-contract --json` | 顶层 `schemaVersion`（当前 `"1"`）+ `family: "error-expression"` | 与日志契约**互不影响**：任一域升版不牵动另一域 |
 

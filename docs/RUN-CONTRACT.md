@@ -228,6 +228,13 @@ const report = checkRunContract({ history, write, artifact, required, provided, 
 | `check --json` 的 `runContract` 段 | 只有 `rules`（目录）+ `note` | 该段不承载判定结果 |
 | 记录缺稳定键（R-6）/ 无初始化信号（R-2b-2）/ 实现无原因字段（R-2b） | 对应断言 `ok: null` | 补输入或补实现后再判 |
 
+## 附：身份侧的包内容摘要（IDENTITY ID-6）
+
+运行时契约关心"跑起来会不会静默变样"；与之相邻的身份维度还关心"包内容是不是声明的那一份"：
+每个版本登记两组摘要——`runtimeDigest`（运行时代码）与 `packageDigest`（`npm pack --dry-run --json`
+清单）。**只改文档/包内容而不换号、不重登记 ⇒ 红**；换号并重登记 ⇒ 绿。字段与兼容口径见
+[docs/interface-versioning.md](interface-versioning.md) 的 v7。
+
 ## 前置项（未实现，列出边界）
 
 | 候选 | 状态 | 前置项 |
