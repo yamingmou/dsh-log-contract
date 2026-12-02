@@ -5,15 +5,17 @@
 > 逐版说明见 [CHANGELOG.md](CHANGELOG.md)；报告结构纪律见
 > [docs/interface-versioning.md](docs/interface-versioning.md)。
 >
-> 口径：日期取 npm 发布日期（无 npm 记录者取仓库日期）；**npm 状态**以 registry 为准：
-> `已发` = registry 可见；`未发` = 仓库有 tag/记录但 registry 未见；`未知` = 无独立记录。
+> 口径：日期取 npm 发布日期（无 npm 记录者取仓库日期）；**npm 状态是快照**（写入日按
+> `npm view dsh-log-contract versions` + `dist-tags.latest` 核对），之后发布**不回写**本表——
+> 以 registry 为准。`已发` = registry 可见；`未发` = 仓库有 tag/记录但 registry 未见。
 > 0.3.6–0.3.20 逐版列出；0.3.21–0.3.26 为同一窗口的连续修复，合并为一行（不缺失）。
-> 当前 `package.json` 版本为 0.3.44（未发）。
+> 当前 `package.json` 版本为 0.3.46。
 
 | 包版本 | 日期 | npm 状态 | `schemaVersion` | 一句话变化 |
 |---|---|---|---|---|
-| 0.3.45 | 2026-12-01 | `"7"` | IDENTITY +ID-6 包内容摘要（runtimeDigest + packageDigest 双登记；同号改包内容 ⇒ 红） |
-| 0.3.44 | 2026-11-25 | 未发 | `"6"` | 文档与可读性修订（README 重写 / 家族总览 / VERSIONS 入包）；规则无变化 |
+| 0.3.46 | 2026-12-02 | 待发（本次） | `"7"` | 版本记录状态更正（VERSIONS 按 registry 事实更新；无规则变化） |
+| 0.3.45 | 2026-12-01 | 已发 | `"7"` | IDENTITY +ID-6 包内容摘要（runtimeDigest + packageDigest 双登记；同号改包内容 ⇒ 红） |
+| 0.3.44 | 2026-11-25 | 已发 | `"6"` | 文档与可读性修订（README 重写 / 家族总览 / VERSIONS 入包）；规则无变化 |
 | 0.3.43 | 2026-11-25 | 已发 | `"6"` | run-contract 扩到 7 条（+`R-2b-2` 初始化中不得推"没有"、+`R-5` 闭/开集）；归档读端未就绪 ⇒ `unverifiable` |
 | 0.3.42 | 2026-11-24 | 已发 | `"5"` | run-contract 扩到 5 条（+`R-2b` 撤回必须带消费方可读原因、+`R-6` 同键副作用幂等） |
 | 0.3.41 | 2026-11-24 | 已发 | `"4"` | 新增 run-contract 家族（3 条：`R-1` / `R-2a` / `R-3`），`check --json` 增 `runContract` 段 |
@@ -48,7 +50,7 @@
 | 0.3.7 | 2026-08-31 | 已发 | `"1"` | `check --resume` 三档 + `fix` 原语 + `--trim-budget` + 健康巡检 |
 | 0.3.6 | 2026-08-30 | 已发 | `"1"` | T2：assistant/message 的非 chunk 源引用按官方 `:644` 报 error |
 
-覆盖 **0.3.6 → 0.3.44 共 39 个版本号**（34 行；0.3.21–0.3.26 合并一行）。
+覆盖 **0.3.6 → 0.3.46 共 41 个版本号**（36 行；0.3.21–0.3.26 合并一行）。
 
 ## 兼容承诺
 
@@ -56,4 +58,4 @@
 - 缺少 `schemaVersion` 的旧报告视为 `"1"`。
 - 报告结构 `"1"` → `"6"` 的逐段变化与"旧消费者忽略新增段/字段"读法见
   [docs/interface-versioning.md](docs/interface-versioning.md)。
-- 版本同一性（ID1/ID2）保证"同号同物"：一个版本只对应一个运行身份摘要；发布前由产物重新计算并登记。
+- 版本同一性（ID1/ID2/ID6）保证"同号同物"：每个版本绑定两组摘要——`runtimeDigest`（运行身份）与 `packageDigest`（包内容）；发布前由产物重新计算并登记。

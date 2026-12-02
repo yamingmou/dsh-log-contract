@@ -156,9 +156,9 @@ missing; `unknown` means the tail could not be read.
 
 ## Three-layer contract (the model)
 
-> **72 rules in four report families**: **57 log-contract rules** across the layers below
+> **73 rules in four report families**: **57 log-contract rules** across the layers below
 > (each with an official source reference), plus **6 error-expression** (E1–E6),
-> **2 version-identity** (ID1/ID2) and **7 run-contract** rules. `contracts` lists the 57
+> **3 version-identity** (ID1/ID2/ID6) and **7 run-contract** rules. `contracts` lists the 57
 > log-contract rules; the other families live in their own documents.
 
 | Layer | Rules | What it guards |

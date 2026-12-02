@@ -45,6 +45,13 @@
       "runtimeDigest": "sha256:9b55c8783ea3b194b164d794bfbf82fcf888bdf2cb1aae61b26b787cc2b78b28",
       "packageDigest": "sha256:e9d1a1821aa1219a4531391d339b097926b8b2ca092b5de08c16a9b6d1b9954e",
       "note": "由 scripts/identity-register.mjs 登记（运行身份 = lib/**/*.js + bin/**/*.mjs 清单 hash；包内容 = npm pack 清单 hash）"
+    },
+    {
+      "version": "0.3.46",
+      "digest": "sha256:9b55c8783ea3b194b164d794bfbf82fcf888bdf2cb1aae61b26b787cc2b78b28",
+      "runtimeDigest": "sha256:9b55c8783ea3b194b164d794bfbf82fcf888bdf2cb1aae61b26b787cc2b78b28",
+      "packageDigest": "sha256:880f75c074657a5477fee3310093759606e3b7f0175a1f2171ed38b2e133c53a",
+      "note": "由 scripts/identity-register.mjs 登记（运行身份 = lib/**/*.js + bin/**/*.mjs 清单 hash；包内容 = npm pack 清单 hash）"
     }
   ]
 }
