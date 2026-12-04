@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Session } from '@deepseek-ai/dsh-session';
 import { envelopeViolations } from '../lib/checks.js';
+import { createPreWriter } from '../lib/prewrite.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CLI = path.join(ROOT, 'bin', 'dsh-log-contract.mjs');
@@ -82,6 +83,59 @@ describe('真值对照：宿主加载器实际消费面', () => {
     try { Session.create('s1', [userEvent({ time: '2026-12-04T00:00:00.000Z' })], header); } catch (e) { err = e; }
     expect(err).toBeTruthy();
     expect(err.message).toContain('invalid event envelope');
+  });
+});
+
+describe('写前边界：拟写事件缺 time ≠ 存储错误（P0 回归）', () => {
+  const base = () => [
+    userEvent(),
+    { type: 'assistant/message', seq: 1, time: 2, surfaceOp: 'append', data: { turn: 0, step: 0, message: { id: 'a-1', role: 'assistant', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: 'yo' }] } } },
+    { type: 'turn/end', seq: 2, time: 3, data: { turn: 0, reason: { kind: 'completed' } } },
+  ];
+
+  it('反例（原 P0）：marker 载体缺 time ⇒ 写前校验绿，且按宿主 append 语义补数字 time', () => {
+    const pre = createPreWriter({ events: base(), formatVersion: 4 });
+    const audit = pre.validateAppend({ type: 'compaction/prune', data: { shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [0], shadowedTokenCount: 0 } });
+    expect(audit.ok).toBe(true);
+    const pre2 = createPreWriter({ events: [...base(), { ...audit.stateAfter.events.at(-1) }], formatVersion: 4 });
+    const carrier = pre2.validateAppend({ type: 'user/message', surfaceOp: { op: 'replace', startSeq: 0, endSeq: 0 }, sourceEventSeqs: [3, 0], data: { id: 'retrace-edit-x', role: 'user', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: '[edited]' }] } });
+    expect(carrier.ok, JSON.stringify(carrier.violations.map((v) => v.id))).toBe(true);
+    expect(typeof carrier.stateAfter.events.at(-1).time).toBe('number');
+  });
+
+  it('反例：拟写事件显式带 ISO 串 time ⇒ 仍判红（E12 只豁免"缺省"）', () => {
+    const pre = createPreWriter({ events: base(), formatVersion: 4 });
+    const v = pre.validateAppend(userEvent({ seq: 3, time: '2026-12-04T00:00:00.000Z' }));
+    expect(v.ok).toBe(false);
+    expect(v.violations.some((x) => x.id === 'E12')).toBe(true);
+  });
+
+  it('存储形态仍严格：文件里事件缺 time ⇒ offline check 判红（E12）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-nowtime-'));
+    const file = path.join(dir, 's.jsonl');
+    const ev = userEvent();
+    delete ev.time;
+    fs.writeFileSync(file, [JSON.stringify({ type: 'session', version: 4, id: 'no-time', createdAt: 1, isSeeded: false }), JSON.stringify(ev)].join('\n') + '\n');
+    const res = spawnSync(process.execPath, [CLI, 'check', file, '--json'], { encoding: 'utf8' });
+    const payload = JSON.parse(res.stdout);
+    expect(payload.ok).toBe(false);
+    expect(payload.violations.some((x) => x.id === 'E12')).toBe(true);
+  });
+
+  it('CLI 写前回归：无 time 的 marker 载体 ⇒ exit 0（撤回/编辑路径可用）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-pre-'));
+    const file = path.join(dir, 's.jsonl');
+    fs.writeFileSync(file, [
+      JSON.stringify({ type: 'session', version: 4, id: 'p0', createdAt: 1, isSeeded: false }),
+      JSON.stringify(userEvent()),
+      JSON.stringify({ type: 'assistant/message', seq: 1, time: 2, surfaceOp: 'append', data: { turn: 0, step: 0, message: { id: 'a-1', role: 'assistant', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: 'yo' }] } } }),
+      JSON.stringify({ type: 'turn/end', seq: 2, time: 3, data: { turn: 0, reason: { kind: 'completed' } } }),
+      JSON.stringify({ type: 'compaction/prune', seq: 3, time: 4, data: { shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [0], shadowedTokenCount: 0 } }),
+    ].join('\n') + '\n');
+    const edit = path.join(dir, 'edit.json');
+    fs.writeFileSync(edit, JSON.stringify({ append: { type: 'user/message', surfaceOp: { op: 'replace', startSeq: 0, endSeq: 0 }, sourceEventSeqs: [3, 0], data: { id: 'retrace-edit-x', role: 'user', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: '[edited]' }] } } }));
+    const res = spawnSync(process.execPath, [CLI, 'prewrite', edit, '--log', file], { encoding: 'utf8' });
+    expect(res.status, `stdout=${res.stdout}\nstderr=${res.stderr}`).toBe(0);
   });
 });
 
