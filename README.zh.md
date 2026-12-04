@@ -299,6 +299,7 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 ```
 
 - 基线已有 error 级违规 ⇒ 直接拒绝（手术前基线必须绿）。
+- **既有行 vs 候选**：既有行的加载形状问题（E12/E13，如老事件缺 `time`）按 warning 报出、**不阻断**本次写入；候选自身引入的违规仍硬拒。
 - `seq` 必须**省略**（自动赋 `nextSeq`）或恰等于 `nextSeq`——自造 `seq` 被拒（`E11`）；
   文件侧的"删行不重编号"和"自造 seq"表现为缺口，由 `E2` / `S9` 抓。
 - 只有通过才允许落盘——**先校验、后提交**（与官方 `SurfaceManager.validateNext` 同一思路）。

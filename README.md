@@ -333,6 +333,8 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 
 - A baseline with error-level violations is rejected outright (the pre-surgery baseline must
   be green).
+- **Existing rows vs the candidate**: load-shape problems on **existing** rows (E12/E13, e.g. legacy events without `time`) are reported as warnings and **do not block** the write; anything the **candidate** introduces is still rejected.
+- **Existing rows vs the candidate**: load-shape problems on **existing** rows (E12/E13, e.g. legacy events without `time`) are reported as warnings and **do not block** the write; anything the **candidate** introduces is still rejected.
 - `seq` must be **omitted** (auto-assigned as `nextSeq`) or exactly `nextSeq` — a
   self-invented `seq` is rejected (`E11`); on the file side, delete-without-renumber and
   invented `seq` show up as gaps and are caught by `E2` / `S9`.

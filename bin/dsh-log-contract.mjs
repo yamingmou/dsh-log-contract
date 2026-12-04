@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import { delimiter as pathDelimiter, join as pathJoin } from 'node:path';
+import { LEGACY_ROW_SHAPE_IDS, blockingBaselineViolations } from '../lib/prewrite.js';
 import { loadSessionLog, validateSessionLog, resumeVerdict, migrationVerdict, assessmentScope, createPreWriter, repairSession, readSessionHeader, CONTRACT_RULES, ruleById, explainRule, extractToolOutputs, auditToolCalls, hostCapability, HOST_MAX_FILE_VERSION, detectSupport, ERROR_CONTRACT_RULES, checkErrorContract, normalizePath, checkIdentity, IDENTITY_RULES, packageRoot, RUN_CONTRACT_RULES } from '../lib/index.js';
 
 /**
@@ -444,9 +445,16 @@ function cmdPrewrite(args) {
   if (baseline.assessable === false) {
     fail(`不可在本宿主评估该会话（${baseline.notAssessable?.reason ?? '宿主能力不足'}）——写前校验无法给出可信结论；请用 0.1.5+ 宿主`, 3);
   }
-  if (!baseline.ok) {
+  // 基线门：只阻断"非既有行形状"的 error。历史行的加载形状问题（E12/E13，如老事件缺 time）
+  // 属既有行遗留，按 warning 提示并允许本次写入（否则用户撤回/编辑会被永久拦死）。
+  const legacyShapeErrors = baseline.violations.filter((v) => v.severity === 'error' && LEGACY_ROW_SHAPE_IDS.has(v.id));
+  if (blockingBaselineViolations(baseline.violations).length > 0) {
     // 基线已坏：写前校验无法在坏基线上给出可信结论
     fail(`基线会话已有 ${baseline.summary.bySeverity.error} 个 error 级违规，请先修复基线再校验写入（安全修复协议第 2 步：改前基线必须绿）`);
+  }
+  if (legacyShapeErrors.length > 0) {
+    errOut(`⚠️ 基线含 ${legacyShapeErrors.length} 条既有行的加载形状问题（${[...new Set(legacyShapeErrors.map((v) => v.id))].join('/')}）——按"既有行"降级：不阻断本次写入；建议一次性迁移这些行（如补齐数字 time）
+`);
   }
 
   // C2：把被检文件的 header 显式交给 prewriter（版本不再靠模块级全局；缺省也能自行推断）

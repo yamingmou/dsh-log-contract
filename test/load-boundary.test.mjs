@@ -139,6 +139,53 @@ describe('写前边界：拟写事件缺 time ≠ 存储错误（P0 回归）', 
   });
 });
 
+describe('既有行 vs 候选：既有行形状问题不得阻断写入（P0·0.3.49）', () => {
+  const oldRowNoTime = () => {
+    const e = userEvent();
+    delete e.time;
+    return e;
+  };
+  const asst = { type: 'assistant/message', seq: 1, time: 2, surfaceOp: 'append', data: { turn: 0, step: 0, message: { id: 'a-1', role: 'assistant', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: 'yo' }] } } };
+  const end = { type: 'turn/end', seq: 2, time: 3, data: { turn: 0, reason: { kind: 'completed' } } };
+
+  it('API：既有行缺 time（origin=existing，warning）+ 合法候选 ⇒ 允许写', () => {
+    const pre = createPreWriter({ events: [oldRowNoTime(), asst, end], formatVersion: 4 });
+    const v = pre.validateAppend({ type: 'user/message', surfaceOp: 'append', data: { id: 'u-9', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'again' }] } });
+    expect(v.ok).toBe(true);
+    const e12 = v.violations.find((x) => x.id === 'E12');
+    expect(e12.severity).toBe('warning');
+    expect(e12.origin).toBe('existing');
+    expect(e12.originalSeverity).toBe('error');
+    expect(v.bySeverity.error).toBe(0);
+  });
+
+  it('候选自身引入的问题仍硬拒：候选 ISO time ⇒ error + origin=candidate', () => {
+    const pre = createPreWriter({ events: [userEvent(), asst, end], formatVersion: 4 });
+    const v = pre.validateAppend(userEvent({ seq: 3, time: '2026-12-04T00:00:00.000Z' }));
+    expect(v.ok).toBe(false);
+    const e12 = v.violations.find((x) => x.id === 'E12');
+    expect(e12.severity).toBe('error');
+    expect(e12.origin).toBe('candidate');
+  });
+
+  it('CLI：既有行缺 time 的会话 ⇒ prewrite exit 0（撤回/编辑不再被永久拦死）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-pre-old-'));
+    const file = path.join(dir, 's.jsonl');
+    fs.writeFileSync(file, [
+      JSON.stringify({ type: 'session', version: 4, id: 'p0b', createdAt: 1, isSeeded: false }),
+      JSON.stringify(oldRowNoTime()),
+      JSON.stringify(asst),
+      JSON.stringify(end),
+      JSON.stringify({ type: 'compaction/prune', seq: 3, time: 4, data: { shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [0], shadowedTokenCount: 0 } }),
+    ].join('\n') + '\n');
+    const edit = path.join(dir, 'edit.json');
+    fs.writeFileSync(edit, JSON.stringify({ append: { type: 'user/message', surfaceOp: { op: 'replace', startSeq: 0, endSeq: 0 }, sourceEventSeqs: [3, 0], data: { id: 'retrace-edit-x', role: 'user', source: { kind: 'model', provider: 'x', model: 'y' }, content: [{ type: 'text', text: '[edited]' }] } } }));
+    const res = spawnSync(process.execPath, [CLI, 'prewrite', edit, '--log', file], { encoding: 'utf8' });
+    expect(res.status, `stdout=${res.stdout}\nstderr=${res.stderr}`).toBe(0);
+    expect(`${res.stdout}${res.stderr}`).toContain('既有行');
+  });
+});
+
 describe('集成：check --json 对加载边界形状判红', () => {
   const fileOf = (time) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-load-boundary-'));
