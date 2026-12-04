@@ -13,7 +13,7 @@
 > （`@deepseek-ai/dsh-session`，各条出处见下）。后续规则随官方版本演进追加：
 > T3/T4 = 渲染层白屏事故复盘，T5 = malformed turn/end 事故复盘。
 >
-> **家族索引**：本文件只含**日志契约**（当前 57 条）。另有独立家族（按 `family` 分派、互不影响）：
+> **家族索引**：本文件只含**日志契约**（当前 59 条）。另有独立家族（按 `family` 分派、互不影响）：
 > 错误表达 **error-expression**（E1–E6，见 `docs/ERROR-CONTRACT.md`）、
 > 版本同一性 **version-identity**（ID1/ID2/ID6，见 `docs/interface-versioning.md`）、
 > 运行时契约 **run-contract**（R-3 / R-1 / R-2a / R-2b / R-2b-2 / R-5 / R-6，见 `docs/RUN-CONTRACT.md`）。
@@ -27,7 +27,7 @@
 >
 > 严重度：**error** = 违反即会话不可加载/写入被拒（fail-loud）；**warning** = 合法但可疑。
 
-## 规则索引（共 57 条）
+## 规则索引（共 59 条）
 
 | id | 严重度 | 层级 | 规则 |
 |---|---|---|---|
@@ -66,6 +66,8 @@
 | E9 | error | persistence | system/message 的 source 契约（v3 plugin / v4 system-prompt） |
 | E10 | error | persistence | request/header 的 data.header 字段约束 |
 | E11 | error | persistence | seq 由日志层分配：写侧不得自造（省略 seq，或必须等于 nextSeq） |
+| E12 | error | persistence | 宿主加载边界信封：time 必须可解析、data 必须存在、ignorable 只能是 true |
+| E13 | error | persistence | assistant/attempt 结算字段：turn/step 非负安全整数 + stream 数组 |
 | Z3 | warning | framing | 空会话文件（有 header 无事件）显式报出 |
 | P3 | warning | plugin | tool/call ↔ tool/result 配对完整性（考古 B1） |
 | P4 | warning | plugin | tool/result 输出结构可解析（考古 B2） |
@@ -300,6 +302,18 @@
 - **层级**: persistence ｜ **严重度**: error
 - **出处**: 官方 append 信封按日志层连续光标分配 seq（dsh-session lib/index.js:1453-1459 append 信封、:398 planSurfaceEvent "not contiguous"）；实测两类破坏：① 生产者自行生成 seq 写入 ⇒ E2/S8 类红；② 删除两行不重编号 ⇒ 缺口
 - **契约**: seq 的唯一合法来源是**日志层的连续光标**（写入时分配）。写侧（prewrite）拟写事件**不携带 seq**（由校验器赋 nextSeq），携带时必须等于 nextSeq，否则 E11 拒绝——⛔ 生产者不得自造/自增 seq。文件侧的"写侧自造"痕迹由 E2（缺口/倒退）与 S9（文件物理序回退）判红：删行不重编号 = 缺口 ⇒ E2；自造/回放旧光标 = 与光标不连续或物理序回退 ⇒ E2/S9。离线单看一行无法知道 seq 是谁写的，故文件侧判据是"连续性/物理序"这条可判下界。
+
+### E12 — 宿主加载边界信封：time 必须可解析、data 必须存在、ignorable 只能是 true
+
+- **层级**: persistence ｜ **严重度**: error
+- **出处**: 官方加载/种子边界 assertSessionEventEnvelope（dsh-session@0.2.0-rc.2 lib/index.js:1110-1130）：要求 type 为 string、seq 为非负安全整数且非 -0、time 为 number 且安全整数且非 -0、data !== undefined、ignorable 只能 undefined|true，多键白名单见 E8
+- **契约**: 宿主在把事件装进会话（seed/restore/读取）时会校验**信封形状**，契约只查语法会漏掉一类"体检绿但会话打不开"的样本。判据：① `time` 必须是 number 且安全整数、不得为 `-0`（⚠️ ISO 字符串、缺失、`null`、`"2026-…"` 一律判红——这是真实盲区）；② `data` 必须存在（`undefined` 判红）；③ `ignorable` 若出现只能是 `true`；④ `seq` 不得为 `-0`（E1 的补强）。以上任一违反 ⇒ 宿主加载器抛 invalid event envelope。
+
+### E13 — assistant/attempt 结算字段：turn/step 非负安全整数 + stream 数组
+
+- **层级**: persistence ｜ **严重度**: error
+- **出处**: 官方 assertAssistantSettlementShape（dsh-session@0.2.0-rc.2 lib/index.js:1156-1160，经 assertCurrentLlmShape 在加载/种子边界调用）：data.turn/data.step 必须为非负安全整数且非 -0，data.stream 必须为数组
+- **契约**: `assistant/attempt` 的 `data.turn` / `data.step` 必须是非负安全整数（`-0` 也算非法），`data.stream` 必须是数组；缺失或类型不符 ⇒ 宿主加载器直接拒绝（"invalid settlement fields"）。这是"只查 type 存在"会漏的第二类加载边界形状。
 
 ### Z3 — 空会话文件（有 header 无事件）显式报出
 

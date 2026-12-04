@@ -156,9 +156,9 @@ missing; `unknown` means the tail could not be read.
 
 ## Three-layer contract (the model)
 
-> **73 rules in four report families**: **57 log-contract rules** across the layers below
+> **75 rules in four report families**: **59 log-contract rules** across the layers below
 > (each with an official source reference), plus **6 error-expression** (E1–E6),
-> **3 version-identity** (ID1/ID2/ID6) and **7 run-contract** rules. `contracts` lists the 57
+> **3 version-identity** (ID1/ID2/ID6) and **7 run-contract** rules. `contracts` lists the 59
 > log-contract rules; the other families live in their own documents.
 
 | Layer | Rules | What it guards |
@@ -182,12 +182,12 @@ dispatched by `family` and must not be merged by bare id.
 
 | family | rules | guards | full list |
 |---|---|---|---|
-| **log contract** | **57** | persisted session logs: frames (Z), header (H), storage rows (R), envelope/`seq` (E), surface (S), client engine (T/M/I), wire order (W), markers (P), concurrency (C), migration (G), archive (A) | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
+| **log contract** | **59** | persisted session logs: frames (Z), header (H), storage rows (R), envelope/`seq` (E), surface (S), client engine (T/M/I), wire order (W), markers (P), concurrency (C), migration (G), archive (A) | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
 | **error-expression** | **6** (E1–E6) | error handling as a contract: one code with many causes, constant messages, terminal-word misuse, swallowed `cause`, unconditional success, claimed-but-unenforced invariants | [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md) |
 | **version-identity** | **3** (ID1–ID2, ID6) | *is the artifact you run the one the version promises?* ID1 one version ↔ one digest; ID2 the runtime digest is computed from the artifact and bound to `package.json.version`; ID6 the **package content** digest (npm pack list) is bound too — same version with changed docs/pack content is red | [docs/interface-versioning.md](docs/interface-versioning.md) |
 | **run-contract** | **7** | *will it silently change while running?* R-1 failure latched; R-2a failed write never marked complete; R-2b withdrawal needs a consumer-readable reason; R-2b-2 initializing ≠ "none"; R-3 missing input ⇒ incompatible; R-5 closed sets exhaustive / open sets tolerant; R-6 side effects idempotent per stable key | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
-Total: **72** assertions (57 + 6 + 2 + 7). The run-contract ids are **not** a contiguous
+Total: **75** assertions (59 + 6 + 3 + 7). The run-contract ids are **not** a contiguous
 1…7 sequence — the code ids are `R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6` (that is all
 seven). S9 (log family) additionally reports a diagnosis category
 (`old-cursor-replay` / `concurrent-writer` / `format-mix`) with a confidence and the decision
@@ -195,7 +195,7 @@ basis; the S9 verdict itself is unchanged.
 
 ## Identity contract (ID1 / ID2) — "is what runs what you think it is?"
 
-A **separate report family** (`version-identity`): not counted in the 57 log-contract rules,
+A **separate report family** (`version-identity`): not counted in the 59 log-contract rules,
 and **not part of `ok` / exit codes** — it answers whether the artifact you run is the one
 the declared version promises.
 
@@ -342,7 +342,7 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 ### 4. Contract catalog
 
 ```bash
-pnpm exec dsh-log-contract contracts            # 57 log-contract rules with sources
+pnpm exec dsh-log-contract contracts            # 59 log-contract rules with sources
 pnpm exec dsh-log-contract explain S9 --json   # one rule: title, criteria, control pointers
 ```
 
@@ -469,6 +469,12 @@ or runtime-code change (source checkout only). In an npm install the registry is
 (two writers interleaved) or `format-mix` (legacy and modern event shapes mixed), with a
 confidence and a decision basis (`category` / `confidence` / `hint` / `basis`); the verdict
 does not change.
+
+**`check` is green but the session still won't open?** That class is covered explicitly: `E12`
+checks the **host load boundary** (`time` must be a number/safe integer — an ISO string is red;
+`data` must exist; `ignorable` may only be `true`; `seq` may not be `-0`) and `E13` checks
+`assistant/attempt` settlement fields (`turn`/`step` + `stream` array). The rules mirror the
+official loader's seed/restore validation, not just the JSON syntax.
 
 **How are the rules verified?** Every rule ships positive/negative controls; the suite also
 runs a rules self-test (registry completeness, id binding, per-rule coverage, and "every

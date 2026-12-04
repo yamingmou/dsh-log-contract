@@ -138,8 +138,8 @@ pnpm dlx dsh-log-contract contracts
 
 ## 三层契约（模型）
 
-> **四个报告家族、共 72 条**：下表 **57 条日志契约**（每条带官方出处）＋ **6 条错误表达**
-> （E1–E6）＋ **2 条版本同一性**（ID1/ID2）＋ **7 条运行时契约**。`contracts` 只列 57 条
+> **四个报告家族、共 75 条**：下表 **59 条日志契约**（每条带官方出处）＋ **6 条错误表达**
+> （E1–E6）＋ **3 条版本同一性**（ID1/ID2/ID6）＋ **7 条运行时契约**。`contracts` 只列 59 条
 > 日志契约；其余家族各有独立文档。
 
 | 层 | 规则 | 守护什么 |
@@ -161,7 +161,7 @@ pnpm dlx dsh-log-contract contracts
 
 | 家族（`family`） | 条数 | 守护什么 | 全量清单 |
 |---|---|---|---|
-| **日志契约 log contract** | **57** | 持久化日志：帧形状（Z）、header（H）、存储行（R）、事件信封/seq（E）、surface 不变量（S）、客户端引擎（T/M/I）、wire 顺序（W）、插件 marker（P）、并发（C）、迁移预检（G）、归档可还原（A） | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
+| **日志契约 log contract** | **59** | 持久化日志：帧形状（Z）、header（H）、存储行（R）、事件信封/seq（E）、surface 不变量（S）、客户端引擎（T/M/I）、wire 顺序（W）、插件 marker（P）、并发（C）、迁移预检（G）、归档可还原（A） | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
 | **错误表达 error-expression** | **6**（E1–E6） | 把错误处理当契约：一码多成因、message 常量、终态词误用、cause 被吞、无条件成功、声称但无执行点 | [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md) |
 | **版本同一性 version-identity** | **3**（ID1–ID2、ID6） | *跑的是不是声明版本承诺的那一份？* ID1 一物一号（同版本只能对应一个摘要）；ID2 号可验（运行摘要由产物计算并与版本绑定）；ID6 **包内容摘要**（npm 打包清单）也与版本绑定——同号改文档/包内容 ⇒ 红 | [docs/interface-versioning.md](docs/interface-versioning.md) |
 | **运行时契约 run-contract** | **7** | *跑起来会不会静默变样？* R-1 失败置位不清零；R-2a 写失败不得标完整；R-2b 撤回必须带消费方可读原因；R-2b-2 初始化中 ≠ "没有"；R-3 输入缺失 ⇒ 不兼容；R-5 闭集穷尽 / 开集不穷尽；R-6 同键副作用幂等 | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
@@ -173,7 +173,7 @@ S9 的判定本身不变。
 
 ## 身份契约（ID1 / ID2）——"跑的是不是你以为的那一份？"
 
-**独立报告家族**（`version-identity`）：不计入 57 条日志契约，也**不进 `ok` / 退出码**——
+**独立报告家族**（`version-identity`）：不计入 59 条日志契约，也**不进 `ok` / 退出码**——
 它回答"运行产物是不是声明版本承诺的那一份"。
 
 | 规则 | 守护什么 |
@@ -306,7 +306,7 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 ### 4. 契约目录
 
 ```bash
-pnpm exec dsh-log-contract contracts            # 57 条日志契约（含出处）
+pnpm exec dsh-log-contract contracts            # 59 条日志契约（含出处）
 pnpm exec dsh-log-contract explain S9 --json   # 单条规则：标题、判据、对照指针
 ```
 
@@ -423,6 +423,8 @@ if (!verdict.ok) {
 **S9 的诊断是什么意思？** 除违规本身，S9 还带病因分类：`old-cursor-replay`（旧内存态回放）/
 `concurrent-writer`（并发写者）/ `format-mix`（格式代混写），并在 `--json` 里给出置信度与
 判定式（`category` / `confidence` / `hint` / `basis`）；判定本身不变。
+
+**`check` 绿但会话仍打不开？** 这一类已显式覆盖：`E12` 查**宿主加载边界**（`time` 必须是数字/安全整数——ISO 串判红；`data` 必须存在；`ignorable` 只能是 `true`；`seq` 不得为 `-0`），`E13` 查 `assistant/attempt` 结算字段（`turn`/`step` + `stream` 数组）。规则镜像官方加载器的 seed/restore 校验，而不只是 JSON 语法。
 
 **规则怎么验证？** 每条规则都有正/负对照用例；另有一套规则自检（注册表完整性、id 绑定、
 逐规则覆盖、"报出的违规码都已注册"）。见下方[测试](#测试)。

@@ -1,3 +1,10 @@
+## [0.3.47] — 2026-12-04
+
+- 修复"体检绿但会话打不开"的盲区：新增 **E12** 宿主加载边界信封（`time` 必须为安全整数——ISO 字符串/缺失/`-0` 判红；`data` 必须存在；`ignorable` 只能 `true`；`seq` 不得为 `-0`）与 **E13** `assistant/attempt` 结算字段（`turn`/`step` 非负安全整数、`stream` 数组）
+- 规则镜像官方加载器 seed/restore 边界的实际校验（对照 `dsh-session` 的信封与结算字段校验），而非只查 JSON 语法；日志契约 57 → 59 条
+- 正/反例：数字 `time` ⇒ check 绿且官方 `Session.create` 可加载；ISO 字符串 `time` ⇒ check 红（E12）且官方加载抛 `invalid event envelope`
+- 规则与判定其余部分不变
+
 ## [0.3.46] — 2026-12-02
 
 - 版本记录状态更正：`VERSIONS.md` 按 npm registry 事实逐版核对 `npm 状态`（0.3.44 等已发版本更正为「已发」；未发版本保持「未发」），并补 0.3.45 / 0.3.46 行
