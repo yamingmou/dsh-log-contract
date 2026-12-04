@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import { delimiter as pathDelimiter, join as pathJoin } from 'node:path';
 import { LEGACY_ROW_SHAPE_IDS, blockingBaselineViolations } from '../lib/prewrite.js';
-import { loadSessionLog, validateSessionLog, resumeVerdict, migrationVerdict, assessmentScope, createPreWriter, repairSession, readSessionHeader, CONTRACT_RULES, ruleById, explainRule, extractToolOutputs, auditToolCalls, hostCapability, HOST_MAX_FILE_VERSION, detectSupport, ERROR_CONTRACT_RULES, checkErrorContract, normalizePath, checkIdentity, IDENTITY_RULES, packageRoot, RUN_CONTRACT_RULES } from '../lib/index.js';
+import { loadSessionLog, validateSessionLog, resumeVerdict, migrationVerdict, assessmentScope, createPreWriter, repairSession, readSessionHeader, CONTRACT_RULES, ruleById, explainRule, extractToolOutputs, auditToolCalls, hostCapability, HOST_MAX_FILE_VERSION, detectSupport, ERROR_CONTRACT_RULES, migrateLegacyRows, formatMigration, checkErrorContract, normalizePath, checkIdentity, IDENTITY_RULES, packageRoot, RUN_CONTRACT_RULES } from '../lib/index.js';
 
 /**
  * 同步写 fd——`process.stdout.write` 在**管道**下是异步的，紧跟着的
@@ -148,6 +148,12 @@ const USAGE = `dsh-log-contract —— 日志契约守护（DSH session log cont
               每条 finding 带 id/rule/severity/evidence。
       退出码：0 绿 ｜ 1 T1 命中（T2 默认不阻断，--strict 才 1）｜ 2 无法判定
               （target 非法/路径不存在/无参/白名单不合规）。
+
+  dsh-log-contract migrate-legacy-rows --file <session-log> [--apply] [--json]
+      既有行形状一次性迁移（默认 dry-run，不写盘）：把**缺 time 的普通事件行**按物理顺序
+      补数字 time（前一事件 time +1ms，保持单调）。--apply 先备份 <file>.bak-<ts>，写后
+      复跑 check（+ 可用时 dshsk verify），不达标自动回滚；幂等（无改动不写盘）。
+      ⚠️ 必须显式 --file；文件被打开（活会话）或非普通文件 ⇒ 拒绝。
 
   dsh-log-contract --version / --help
 `;
@@ -817,6 +823,24 @@ function cmdAuditReport(args) {
   process.exit(0);
 }
 
+/**
+ * `migrate-legacy-rows` —— 既有行一次性迁移（default dry-run；--apply 才写）。
+ */
+function cmdMigrateLegacyRows(args) {
+  const json = args.includes('--json');
+  const apply = args.includes('--apply');
+  const idx = args.indexOf('--file');
+  const file = idx >= 0 ? args[idx + 1] : undefined;
+  if (!file) fail(`migrate-legacy-rows 需要显式 --file <session-log>（不碰活会话）\n\n${USAGE}`);
+  const result = migrateLegacyRows(file, { apply });
+  if (json) {
+    out(JSON.stringify(result, null, 2) + '\n');
+    process.exit(result.ok ? 0 : 1);
+  }
+  out(formatMigration(result));
+  process.exit(result.ok ? 0 : 1);
+}
+
 const args = process.argv.slice(2);
 const cmd = args[0];
 if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
@@ -834,6 +858,7 @@ else if (cmd === 'audit-report') cmdAuditReport(args.slice(1));
 else if (cmd === 'prewrite') cmdPrewrite(args.slice(1));
 else if (cmd === 'fix') cmdFix(args.slice(1));
 else if (cmd === 'contracts') cmdContracts();
+else if (cmd === 'migrate-legacy-rows') cmdMigrateLegacyRows(args.slice(1));
 else if (cmd === 'error-contract') cmdErrorContract(args.slice(1));
 else if (cmd === 'explain') cmdExplain(args.slice(1));
 else fail(`未知子命令 "${cmd}"\n\n${USAGE}`);

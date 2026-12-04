@@ -290,6 +290,21 @@ carry false positives — every finding ships raw `evidence` for human review; w
 entries must carry an `expires` date (missing/invalid/expired ⇒ exit 2, fail-closed). Full
 criteria: [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md).
 
+### 1.2 Legacy row migration (`migrate-legacy-rows`)
+
+Some old sessions carry events **without a numeric `time`** — the check reports `E12`, and
+while that no longer blocks new writes it keeps those files permanently red. Migrate once:
+
+```bash
+pnpm exec dsh-log-contract migrate-legacy-rows --file <session-log>            # dry-run (no write)
+pnpm exec dsh-log-contract migrate-legacy-rows --file <session-log> --apply    # backup + write + re-check
+```
+
+`--apply` fills only **missing** `time` on ordinary event rows (previous event +1 ms, keeping
+physical order monotonic), backs up to `<file>.bak-<ts>`, re-runs `check` (and `dshsk verify`
+when available) and rolls back if the result is not better. It refuses open/live files and is
+idempotent (no changes ⇒ no write, no backup). `--json` available.
+
 ### 2. Repair (`fix`)
 
 ```bash

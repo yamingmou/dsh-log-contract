@@ -263,6 +263,20 @@ pnpm exec dsh-log-contract error-contract lib/ --config cordis.patch.yml
 `evidence` 供人复核；白名单条目必须带 `expires` 日期（缺失/非法/过期 ⇒ 退出码 2，
 fail-closed）。完整判据见 [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md)。
 
+### 1.2 既有行迁移（`migrate-legacy-rows`）
+
+一些老会话里存在**缺数字 `time`** 的事件——`check` 会报 `E12`；0.3.49 起它不再阻断新写入，
+但这些文件会永久红。一次性迁移：
+
+```bash
+pnpm exec dsh-log-contract migrate-legacy-rows --file <session-log>            # dry-run（不写盘）
+pnpm exec dsh-log-contract migrate-legacy-rows --file <session-log> --apply    # 备份 + 写回 + 复检
+```
+
+`--apply` 只补**普通事件行**缺失的 `time`（取前一事件 +1ms，保持物理序单调），先备份
+`<file>.bak-<ts>`，写后复跑 `check`（可用时并跑 `dshsk verify`），结果不变好就回滚；拒绝
+活文件（被打开），幂等（无改动不写盘、不备份）。支持 `--json`。
+
 ### 2. 修复（`fix`）
 
 ```bash
