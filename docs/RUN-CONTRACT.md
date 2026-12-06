@@ -176,6 +176,31 @@ assertOpenSetTolerant({ openSet: ['user/message'], observations: [{ value: 'futu
 assertOpenSetTolerant({ openSet: [], observations: [{ value: 'future/event', decision: 'reject', traced: true, upgradeable: true }] });
 ```
 
+## R-8 · 环境可用性前置（调用前验证依赖存在）
+
+**判据**：发起调用前必须验证环境依赖存在（provider adapter 已注册 / 宿主服务可解析）；
+**缺项 ⇒ 拒绝执行并给出可操作提示（列出缺失项）**。⛔ 不得发出注定失败的请求，⛔ 不得静默 fail-open。
+真实形态：`agent turn failed … [NO_ADAPTER]: no adapter registered for provider "xiaomi-token-plan-cn"`。
+
+```js
+import { assertEnvironmentReady } from 'dsh-log-contract';
+
+// ⛔ 缺失 ⇒ 红，列出缺项并给提示
+assertEnvironmentReady({ required: ['xiaomi-token-plan-cn'], available: ['deepseek-official'] });
+// ⇒ findings[0].id === 'R-8'，missing: ['xiaomi-token-plan-cn']
+
+// ✅ 齐全 ⇒ 绿
+assertEnvironmentReady({ required: ['a'], available: ['a'] }).ok === true;
+
+// ⚪ 未声明依赖 / 环境未知 ⇒ ok:null（不冒充通过）
+assertEnvironmentReady({ required: ['a'] }).ok === null;
+```
+
+体检侧的同一形态：日志契约 **E14**——会话声明的 provider（`request/header` 的
+`data.header.config.provider`、`assistant/message` 的 `message.source.provider`）不在当前环境已注册
+adapter 集合内 ⇒ 红；未提供集合 ⇒ `unverifiable`（`check --providers a,b` 或
+`DSH_LOG_CONTRACT_PROVIDERS`）。
+
 ## R-6 · 副作用必须幂等（同键只执行一次）
 
 **核查结论（先查再判）**：运行记录里**已有天然稳定键**——`tool/call` 的 `data.callId`
@@ -242,6 +267,7 @@ const report = checkRunContract({ history, write, artifact, required, provided, 
 | **R-2b 场景①** 撤回必须带原因 | **已落断言**（`assertWithdrawalHasReason`） | 记录里出现撤回类响应即可判；实现侧没有原因字段时标 unverifiable（`reasonSupported:false`） |
 | **R-2b 场景②** 初始化中不得按空值继续 | **已落断言 + 读端降级**（`assertInitializedNotTreatedAsEmpty`；`archiveVerdict` 显式 `initialized`） | 父链读取在外部实现：本仓只出断言/判据，不硬做父链逻辑 |
 | **R-6** 副作用必须幂等 | **已落接口级断言**（`assertIdempotentSideEffects`） | 天然键已有（tool call id / turn+step / 消息 id）；**仍缺**："重试复用同键 + 第二次返回缓存/重复"的声明（记录不带键 ⇒ unverifiable） |
+| **R-8** 环境可用性前置 | **已落断言**（`assertEnvironmentReady`）+ 体检项 E14 | provider adapter 清单由调用方提供（`--providers`）；未提供 ⇒ unverifiable |
 | **R-5** 闭/开集 | **已落断言**（`assertClosedSetExhaustive` / `assertOpenSetTolerant`） | 闭集清单：已知事件类型表、规则 id/severity；开集：上游 `type` 词表/错误码/provider |
 | **dsh-6** 归档列表写入 | **不做写入断言** | 本仓归档模块**没有写调用**（`lib/archive.js` 内 0 处写）；写入方=外部 workspace archive op（协调项） |
 

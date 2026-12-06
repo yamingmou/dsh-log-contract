@@ -13,7 +13,7 @@
 > （`@deepseek-ai/dsh-session`，各条出处见下）。后续规则随官方版本演进追加：
 > T3/T4 = 渲染层白屏事故复盘，T5 = malformed turn/end 事故复盘。
 >
-> **家族索引**：本文件只含**日志契约**（当前 59 条）。另有独立家族（按 `family` 分派、互不影响）：
+> **家族索引**：本文件只含**日志契约**（当前 60 条）。另有独立家族（按 `family` 分派、互不影响）：
 > 错误表达 **error-expression**（E1–E6，见 `docs/ERROR-CONTRACT.md`）、
 > 版本同一性 **version-identity**（ID1/ID2/ID6，见 `docs/interface-versioning.md`）、
 > 运行时契约 **run-contract**（R-3 / R-1 / R-2a / R-2b / R-2b-2 / R-5 / R-6，见 `docs/RUN-CONTRACT.md`）。
@@ -27,7 +27,7 @@
 >
 > 严重度：**error** = 违反即会话不可加载/写入被拒（fail-loud）；**warning** = 合法但可疑。
 
-## 规则索引（共 59 条）
+## 规则索引（共 60 条）
 
 | id | 严重度 | 层级 | 规则 |
 |---|---|---|---|
@@ -68,6 +68,7 @@
 | E11 | error | persistence | seq 由日志层分配：写侧不得自造（省略 seq，或必须等于 nextSeq） |
 | E12 | error | persistence | 宿主加载边界信封：time 必须可解析、data 必须存在、ignorable 只能是 true |
 | E13 | error | persistence | assistant/attempt 结算字段：turn/step 非负安全整数 + stream 数组 |
+| E14 | error | persistence | 声明的 provider 必须有可用 adapter（环境可用性前置） |
 | Z3 | warning | framing | 空会话文件（有 header 无事件）显式报出 |
 | P3 | warning | plugin | tool/call ↔ tool/result 配对完整性（考古 B1） |
 | P4 | warning | plugin | tool/result 输出结构可解析（考古 B2） |
@@ -314,6 +315,12 @@
 - **层级**: persistence ｜ **严重度**: error
 - **出处**: 官方 assertAssistantSettlementShape（dsh-session@0.2.0-rc.2 lib/index.js:1156-1160，经 assertCurrentLlmShape 在加载/种子边界调用）：data.turn/data.step 必须为非负安全整数且非 -0，data.stream 必须为数组
 - **契约**: `assistant/attempt` 的 `data.turn` / `data.step` 必须是非负安全整数（`-0` 也算非法），`data.stream` 必须是数组；缺失或类型不符 ⇒ 宿主加载器直接拒绝（"invalid settlement fields"）。这是"只查 type 存在"会漏的第二类加载边界形状。
+
+### E14 — 声明的 provider 必须有可用 adapter（环境可用性前置）
+
+- **层级**: persistence ｜ **严重度**: error
+- **出处**: 实证：`agent turn failed … [NO_ADAPTER]: no adapter registered for provider "xiaomi-token-plan-cn"`——配了不存在的 provider，请求发出才失败（用户看到"断连"）；判据：会话里声明的 provider 必须存在于调用方提供的可用 adapter 集合
+- **契约**: 会话声明的 provider（`request/header` 的 `data.header.config.provider`、`assistant/message` 的 `message.source.provider`）若不在**当前环境已注册的 adapter 集合**内 ⇒ 判红（提前暴露，不必等 turn 失败）。⚠️ 未提供可用集合时状态为 `unverifiable`（`summary.providerCheck`），不冒充通过；只在显式给出环境集合时判定（`check --providers a,b` 或环境变量 `DSH_LOG_CONTRACT_PROVIDERS`）。
 
 ### Z3 — 空会话文件（有 header 无事件）显式报出
 

@@ -156,7 +156,7 @@ missing; `unknown` means the tail could not be read.
 
 ## Three-layer contract (the model)
 
-> **75 rules in four report families**: **59 log-contract rules** across the layers below
+> **77 rules in four report families**: **60 log-contract rules** across the layers below
 > (each with an official source reference), plus **6 error-expression** (E1–E6),
 > **3 version-identity** (ID1/ID2/ID6) and **7 run-contract** rules. `contracts` lists the 59
 > log-contract rules; the other families live in their own documents.
@@ -182,12 +182,12 @@ dispatched by `family` and must not be merged by bare id.
 
 | family | rules | guards | full list |
 |---|---|---|---|
-| **log contract** | **59** | persisted session logs: frames (Z), header (H), storage rows (R), envelope/`seq` (E), surface (S), client engine (T/M/I), wire order (W), markers (P), concurrency (C), migration (G), archive (A) | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
+| **log contract** | **60** | persisted session logs: frames (Z), header (H), storage rows (R), envelope/`seq` (E, incl. `E14` declared-provider availability), surface (S), client engine (T/M/I), wire order (W), markers (P), concurrency (C), migration (G), archive (A) | [docs/CONTRACTS.md](docs/CONTRACTS.md) |
 | **error-expression** | **6** (E1–E6) | error handling as a contract: one code with many causes, constant messages, terminal-word misuse, swallowed `cause`, unconditional success, claimed-but-unenforced invariants | [docs/ERROR-CONTRACT.md](docs/ERROR-CONTRACT.md) |
 | **version-identity** | **3** (ID1–ID2, ID6) | *is the artifact you run the one the version promises?* ID1 one version ↔ one digest; ID2 the runtime digest is computed from the artifact and bound to `package.json.version`; ID6 the **package content** digest (npm pack list) is bound too — same version with changed docs/pack content is red | [docs/interface-versioning.md](docs/interface-versioning.md) |
-| **run-contract** | **7** | *will it silently change while running?* R-1 failure latched; R-2a failed write never marked complete; R-2b withdrawal needs a consumer-readable reason; R-2b-2 initializing ≠ "none"; R-3 missing input ⇒ incompatible; R-5 closed sets exhaustive / open sets tolerant; R-6 side effects idempotent per stable key | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
+| **run-contract** | **8** | *will it silently change while running?* R-1 failure latched; R-2a failed write never marked complete; R-2b withdrawal needs a consumer-readable reason; R-2b-2 initializing ≠ "none"; R-3 missing input ⇒ incompatible; R-5 closed sets exhaustive / open sets tolerant; R-6 side effects idempotent per stable key; R-8 environment readiness (provider adapter / host service must exist **before** the call) | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
-Total: **75** assertions (59 + 6 + 3 + 7). The run-contract ids are **not** a contiguous
+Total: **77** assertions (60 + 6 + 3 + 8). The run-contract ids are **not** a contiguous
 1…7 sequence — the code ids are `R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6` (that is all
 seven). S9 (log family) additionally reports a diagnosis category
 (`old-cursor-replay` / `concurrent-writer` / `format-mix`) with a confidence and the decision
@@ -195,7 +195,7 @@ basis; the S9 verdict itself is unchanged.
 
 ## Identity contract (ID1 / ID2) — "is what runs what you think it is?"
 
-A **separate report family** (`version-identity`): not counted in the 59 log-contract rules,
+A **separate report family** (`version-identity`): not counted in the 60 log-contract rules,
 and **not part of `ok` / exit codes** — it answers whether the artifact you run is the one
 the declared version promises.
 
@@ -264,6 +264,7 @@ below use `pnpm exec`; `pnpm dlx dsh-log-contract …` works without installing)
 pnpm exec dsh-log-contract check ~/.dsh/sessions/<id>.jsonl.zstd
 pnpm exec dsh-log-contract check ~/.dsh/sessions/<id>.jsonl.zstd --json   # machine-readable
 pnpm exec dsh-log-contract check ~/.dsh/sessions/<id>.jsonl.zstd --resume # three-tier verdict
+pnpm exec dsh-log-contract check ~/.dsh/sessions/<id>.jsonl.zstd --providers deepseek-official,xiaomi-token-plan-cn  # E14
 ```
 
 `check` also runs **W1/W2 wire-level checks**: expand the model request stream in surface
@@ -359,7 +360,7 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 ### 4. Contract catalog
 
 ```bash
-pnpm exec dsh-log-contract contracts            # 59 log-contract rules with sources
+pnpm exec dsh-log-contract contracts            # 60 log-contract rules with sources
 pnpm exec dsh-log-contract explain S9 --json   # one rule: title, criteria, control pointers
 ```
 

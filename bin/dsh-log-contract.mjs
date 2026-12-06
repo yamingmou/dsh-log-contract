@@ -311,7 +311,7 @@ function cmdCheck(args) {
     ? whitelistRaw.flatMap((v) => String(v).split(',')).map((s) => s.trim()).filter(Boolean)
     : undefined;
   // 取位置参数时排除所有带值开关的值（否则 `--archive-root /x` 的 /x 会被当成被检文件）。
-  const valuedFlags = new Set(['--max-details', '--archive-root', '--ignorable-whitelist']);
+  const valuedFlags = new Set(['--max-details', '--archive-root', '--ignorable-whitelist', '--providers']);
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -327,7 +327,11 @@ function cmdCheck(args) {
   } catch (err) {
     fail(`读取失败：${err.message}`);
   }
-  const result = validateSessionLog(log, { archiveRoots, ignorableWhitelist });
+  const providerList = [
+    ...flagValues('--providers'),
+    ...(process.env.DSH_LOG_CONTRACT_PROVIDERS ? [process.env.DSH_LOG_CONTRACT_PROVIDERS] : []),
+  ].flatMap((v) => String(v).split(',')).map((x) => x.trim()).filter(Boolean);
+  const result = validateSessionLog(log, { archiveRoots, ignorableWhitelist, availableProviders: providerList.length > 0 ? providerList : undefined });
   const { summary, violations, ok } = result;
   const notAssessable = result.assessable === false;
   const migration = result.migration ?? migrationVerdict(result);

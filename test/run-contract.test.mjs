@@ -25,6 +25,7 @@ import {
   assertInitializedNotTreatedAsEmpty,
   assertClosedSetExhaustive,
   assertOpenSetTolerant,
+  assertEnvironmentReady,
 } from '../lib/run-contract.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -32,7 +33,7 @@ const CLI = path.join(ROOT, 'bin', 'dsh-log-contract.mjs');
 
 describe('规则目录', () => {
   it('三条规则齐全，id/family/layer/severity 稳定', () => {
-    expect(RUN_CONTRACT_RULES.map((r) => r.id)).toEqual(['R-3', 'R-1', 'R-2a', 'R-2b', 'R-2b-2', 'R-5', 'R-6']);
+    expect(RUN_CONTRACT_RULES.map((r) => r.id)).toEqual(['R-3', 'R-1', 'R-2a', 'R-2b', 'R-2b-2', 'R-5', 'R-6', 'R-8']);
     for (const r of RUN_CONTRACT_RULES) {
       expect(r.family).toBe(RUN_CONTRACT_FAMILY);
       expect(r.severity).toBe('error');
@@ -304,20 +305,43 @@ describe('R-5 · 闭集穷尽 / 开集不穷尽', () => {
   });
 });
 
+describe('R-8 · 环境可用性前置（provider adapter / 宿主服务）', () => {
+  it('反例（真实事故形态）：声明的 provider 无 adapter ⇒ R-8 红并列出缺失项', () => {
+    const r = assertEnvironmentReady({ required: ['xiaomi-token-plan-cn'], available: ['deepseek-official'] });
+    expect(r.ok).toBe(false);
+    expect(r.findings[0].id).toBe('R-8');
+    expect(r.findings[0].missing).toBe('xiaomi-token-plan-cn');
+    expect(r.findings[0].message).toContain('拒绝执行');
+  });
+
+  it('正例：依赖齐全 ⇒ 绿；缺项多时逐项列出', () => {
+    expect(assertEnvironmentReady({ required: ['a', 'b'], available: ['a', 'b'] }).ok).toBe(true);
+    const r = assertEnvironmentReady({ required: ['a', 'b'], available: ['a'] });
+    expect(r.missing).toEqual(['b']);
+  });
+
+  it('未声明 required / 环境未知 ⇒ ok=null（不冒充通过）', () => {
+    expect(assertEnvironmentReady({}).ok).toBeNull();
+    const unknown = assertEnvironmentReady({ required: ['a'] });
+    expect(unknown.ok).toBeNull();
+    expect(unknown.skipped).toBe('environment-unknown');
+  });
+});
+
 describe('checkRunContract · 汇总与"未提供≠通过"', () => {
   it('空输入 ⇒ 一条断言都没跑 ⇒ ok=null（unverifiable，不冒充通过）', () => {
     const rep = checkRunContract({});
     expect(rep.ok).not.toBe(true);
     expect(rep.ok).toBeNull();
     expect(rep.checks).toEqual([]);
-    expect(rep.skipped).toEqual(['R-1', 'R-2a', 'R-3', 'R-2b', 'R-2b-2', 'R-5-closed', 'R-5-open', 'R-6']);
+    expect(rep.skipped).toEqual(['R-1', 'R-2a', 'R-3', 'R-2b', 'R-2b-2', 'R-5-closed', 'R-5-open', 'R-6', 'R-8']);
   });
 
   it('只提供部分输入 ⇒ skipped 列出未跑断言，ok 只由已跑项决定', () => {
     const rep = checkRunContract({ history: [{ phase: 'run', failed: false }] });
     expect(rep.family).toBe(RUN_CONTRACT_FAMILY);
     expect(rep.checks.map((c) => c.id)).toEqual(['R-1']);
-    expect(rep.skipped).toEqual(['R-2a', 'R-3', 'R-2b', 'R-2b-2', 'R-5-closed', 'R-5-open', 'R-6']);
+    expect(rep.skipped).toEqual(['R-2a', 'R-3', 'R-2b', 'R-2b-2', 'R-5-closed', 'R-5-open', 'R-6', 'R-8']);
     expect(rep.ok).toBe(true);
   });
 
@@ -342,12 +366,12 @@ describe('集成：check --json 的 runContract 段', () => {
     fs.writeFileSync(file, JSON.stringify({ type: 'session', version: 4, id: 'x', createdAt: 1 }) + '\n');
     const res = spawnSync(process.execPath, [CLI, 'check', file, '--json'], { encoding: 'utf8' });
     const payload = JSON.parse(res.stdout);
-    expect(payload.schemaVersion).toBe('7');
+    expect(payload.schemaVersion).toBe('8');
     for (const k of ['ok', 'assessable', 'assessmentScope', 'host', 'support', 'migration', 'summary', 'violations', 'identity', 'errorContract']) {
       expect(Object.hasOwn(payload, k), `既有键 ${k} 丢了`).toBe(true);
     }
     expect(payload.runContract.family).toBe('run-contract');
-    expect(payload.runContract.rules.map((r) => r.id)).toEqual(['R-3', 'R-1', 'R-2a', 'R-2b', 'R-2b-2', 'R-5', 'R-6']);
+    expect(payload.runContract.rules.map((r) => r.id)).toEqual(['R-3', 'R-1', 'R-2a', 'R-2b', 'R-2b-2', 'R-5', 'R-6', 'R-8']);
     expect(payload.runContract.note).toContain('RUN-CONTRACT');
   });
 });

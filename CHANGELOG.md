@@ -1,3 +1,10 @@
+## [0.3.51] — 2026-12-04
+
+- 新增 **R-8 环境可用性前置**（run-contract）：调用前验证依赖存在（provider adapter / 宿主服务），缺项 ⇒ 拒绝执行并列出缺失（`assertEnvironmentReady`）；未声明依赖/环境未知 ⇒ `ok:null`（不冒充通过）
+- 新增体检项 **E14**：会话声明的 provider（`request/header` 配置、`assistant/message` model source）不在当前环境已注册 adapter 集合内 ⇒ 红（提前暴露，不必等 `NO_ADAPTER` 断连）；`check --providers a,b`（或 `DSH_LOG_CONTRACT_PROVIDERS`）提供集合；未提供 ⇒ `summary.providerCheck.status = unverifiable`
+- 实证来源：`agent turn failed … [NO_ADAPTER]: no adapter registered for provider "xiaomi-token-plan-cn"` ⇒ 用户只见"断连"
+- `check --json` 的 `schemaVersion` 升至 `"8"`（只增 `E14` / `R-8` / `summary.providerCheck`）
+
 ## [0.3.50] — 2026-12-04
 
 - 新增 `migrate-legacy-rows` 子命令/库：既有行一次性迁移（默认 dry-run）——为缺 `time` 的普通事件行按物理顺序补数字 `time`（前一事件 time +1ms，保持单调）；`--apply` 先备份 `<file>.bak-<ts>`、写后复跑 `check`（可用时并跑 `dshsk verify`），不达标自动回滚

@@ -10,7 +10,7 @@
 |---|---|
 | 字段名 | `schemaVersion` |
 | 位置 | `check --json` 报告**顶层**；同值同步进 `validateSessionLog()` 返回对象顶层 |
-| 当前值 | `"7"`（字符串，暂不采用 semver；见下文 v2–v7） |
+| 当前值 | `"8"`（字符串，暂不采用 semver；见下文 v2–v8） |
 | 覆盖范围 | 仅 `check --json` 这一份报告结构。`prewrite --json` 是**另一份结构**，暂不带本字段（当前 CLI 亦无 `plan` 子命令） |
 
 `schemaVersion` 标记的是**报告结构**（字段集合 / 字段类型 / 字段含义）的版本：
@@ -143,9 +143,22 @@
 
 兼容性：v6 消费者读 v7 报告忽略新增键即可；`identity.ok` 仍是"任一不一致 ⇒ false，不可判定 ⇒ null"。
 
+## v8（本版）：E14 provider 可用性 + R-8 环境前置（兼容递增）
+
+`schemaVersion` 由 `"7"` → `"8"`。**只增内容**：日志契约新增 `E14`；`runContract.rules` 增 `R-8`；
+`summary` 增 `providerCheck` 字段。既有键与 `ok`/退出码语义不变。
+
+| 新增 | 形状 | 说明 |
+|---|---|---|
+| `violations[].id = "E14"` | — | 会话声明的 provider 不在**调用方提供的可用 adapter 集合**内 ⇒ error；未提供集合 ⇒ `summary.providerCheck.status = "unverifiable"`（不冒充通过）。集合来源：`check --providers a,b` / `DSH_LOG_CONTRACT_PROVIDERS` |
+| `summary.providerCheck` | `{status: "ok"\|"missing"\|"unverifiable", declared: string[], available: string[]\|null}` | 声明 vs 可用的机器可读读数 |
+| `runContract.rules` + `R-8` | — | `assertEnvironmentReady({required, available})`：调用前验证依赖存在；缺项 ⇒ 红并列出；未声明/环境未知 ⇒ `ok:null` |
+
+兼容性：v7 消费者读 v8 报告忽略新增字段/规则条目即可；E14 只在显式提供可用集合时判红。
+
 ## 何时升版
 
-**不兼容才升**（版本号只增，如 `"6"` → `"7"`）：
+**不兼容才升**（版本号只增，如 `"7"` → `"8"`）：
 
 | 变更 | 升版？ |
 |---|---|
@@ -169,7 +182,7 @@
 
 | 报告域 | 命令 | 版本字段 | 备注 |
 |---|---|---|---|
-| 日志契约（session log contract） | `check --json` | 顶层 `schemaVersion`（当前 `"7"`） | 本文正文主要讲这一域 |
+| 日志契约（session log contract） | `check --json` | 顶层 `schemaVersion`（当前 `"8"`） | 本文正文主要讲这一域 |
 | 运行时契约（run-contract） | 断言接口（`docs/RUN-CONTRACT.md`） | `family: "run-contract"`（`check --json` 的 `runContract` 段只给规则目录） | 与日志契约**互不影响**：断言不改 `ok`/退出码 |
 | 错误表达契约（error-expression） | `error-contract --json` | 顶层 `schemaVersion`（当前 `"1"`）+ `family: "error-expression"` | 与日志契约**互不影响**：任一域升版不牵动另一域 |
 
