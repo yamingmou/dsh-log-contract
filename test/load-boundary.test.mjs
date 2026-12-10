@@ -16,7 +16,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Session } from '@deepseek-ai/dsh-session';
+// issue #8：`Session` 在宿主新代际迁到 `@deepseek-ai/dsh-session-store` ⇒ 动态代际解析（旧入口优先）。
+const hostSession = await import('@deepseek-ai/dsh-session');
+const { Session } = hostSession.Session ? hostSession : await import('@deepseek-ai/dsh-session-store');
 import { envelopeViolations } from '../lib/checks.js';
 import { createPreWriter } from '../lib/prewrite.js';
 
