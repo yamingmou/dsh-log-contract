@@ -166,8 +166,8 @@ pnpm dlx dsh-log-contract contracts
 | **版本同一性 version-identity** | **3**（ID1–ID2、ID6） | *跑的是不是声明版本承诺的那一份？* ID1 一物一号（同版本只能对应一个摘要）；ID2 号可验（运行摘要由产物计算并与版本绑定）；ID6 **包内容摘要**（npm 打包清单）也与版本绑定——同号改文档/包内容 ⇒ 红 | [docs/interface-versioning.md](docs/interface-versioning.md) |
 | **运行时契约 run-contract** | **8** | *跑起来会不会静默变样？* R-1 失败置位不清零；R-2a 写失败不得标完整；R-2b 撤回必须带消费方可读原因；R-2b-2 初始化中 ≠ "没有"；R-3 输入缺失 ⇒ 不兼容；R-5 闭集穷尽 / 开集不穷尽；R-6 同键副作用幂等；R-8 环境可用性前置（provider adapter / 宿主服务必须在调用前存在） | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
-合计 **72** 条断言（57 + 6 + 2 + 7）。run-contract 的 id **不是**连续的 1…7——代码里的 id 是
-`R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6`（这就是全部七条）。日志家族的 S9 还额外输出
+合计 **77** 条断言（60 + 6 + 3 + 8）。run-contract 的 id **不是**连续的 1…8——代码里的 id 是
+`R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6 / R-8`（这就是全部八条）。日志家族的 S9 还额外输出
 病因分类（`old-cursor-replay` / `concurrent-writer` / `format-mix`）与置信度/判定式；
 S9 的判定本身不变。
 
@@ -186,7 +186,7 @@ S9 的判定本身不变。
 `identity.ok` 为 `null`（**不可判定**，不冒充通过）——npm 包只带 `docs/**/*.md`。
 换版本或改运行时代码后重登记：`pnpm identity:register`（仅源码仓；npm 包不含 `scripts/`）。
 
-## 运行时契约（7 条）——"跑起来会不会静默变样？"
+## 运行时契约（8 条）——"跑起来会不会静默变样？"
 
 **独立报告家族**（`run-contract`，`check --json` 暴露为 `runContract`），同样不进
 `ok` / 退出码。它为真实运行记录提供断言函数：
@@ -200,6 +200,7 @@ S9 的判定本身不变。
 | `R-3` | `assertFailClosed({ required, provided, result })` | 任一必需输入（字段/文件/上下文）缺失 ⇒ 判定必须**不兼容**，且原因点名缺项 |
 | `R-5` | `assertClosedSetExhaustive({ closedSet, covered })` / `assertOpenSetTolerant({ openSet, observations })` | 自己的闭集必须穷尽（漏值/外溢 ⇒ 红）；外部开集不得穷尽——未知值须留痕、默认放行、可升级 |
 | `R-6` | `assertIdempotentSideEffects({ operations, keyField? })` | 副作用按稳定键至多执行一次；后续必须缓存或显式"重复"；记录无稳定键 ⇒ `ok: null` |
+| `R-8` | `assertEnvironmentReady({ required, available })` | **调用前**验证环境依赖：provider adapter 已注册 / 宿主服务可解析；缺项 ⇒ 拒绝执行并给出列出缺项的可操作提示——⛔ 不发注定失败的请求、⛔ 不静默 fail-open |
 
 `checkRunContract({...})` 一起跑，并把未提供输入的断言列进 `skipped`；**一条都没跑**时
 `ok` 为 `null`（不可判定，不冒充通过）。用法与正反例见
@@ -404,7 +405,7 @@ if (!verdict.ok) {
 |---|---|---|
 | 包版本 | npm / `package.json` | 见页面顶部徽章 |
 | 会话格式版本 | 日志的 `header.version` | v0–v4 |
-| 报告结构版本 | `check --json` 的 `schemaVersion` | **`"6"`** |
+| 报告结构版本 | `check --json` 的 `schemaVersion` | **`"8"`** |
 
 `schemaVersion` 历史（每一步都是只增；旧消费者忽略未知键）：
 
@@ -416,6 +417,8 @@ if (!verdict.ok) {
 | `"4"` | `runContract` 段（3 条） | v3 消费者忽略该段 |
 | `"5"` | run-contract ＋R-2b / R-6（5 条） | v4 消费者忽略新增规则条目 |
 | `"6"` | run-contract ＋R-2b-2 / R-5（7 条）；归档读端未就绪 ⇒ `unverifiable` | v5 消费者忽略新增规则条目 |
+| `"7"` | `identity` 双摘要（+ID6：`runtimeDigest` / `packageDigest`） | v6 消费者忽略新增字段 |
+| `"8"` | `E14` / `R-8` / `summary.providerCheck` | v7 消费者忽略新增规则条目与键 |
 
 - 包版本、会话格式版本、报告结构版本**不可互换**；纯文档改动不改变规则与 `schemaVersion`。
 - 版本对照：[VERSIONS.md](VERSIONS.md)；逐版说明：[CHANGELOG.md](CHANGELOG.md)。

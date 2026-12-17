@@ -158,7 +158,7 @@ missing; `unknown` means the tail could not be read.
 
 > **77 rules in four report families**: **60 log-contract rules** across the layers below
 > (each with an official source reference), plus **6 error-expression** (E1–E6),
-> **3 version-identity** (ID1/ID2/ID6) and **7 run-contract** rules. `contracts` lists the 59
+> **3 version-identity** (ID1/ID2/ID6) and **8 run-contract** rules. `contracts` lists the 60
 > log-contract rules; the other families live in their own documents.
 
 | Layer | Rules | What it guards |
@@ -188,8 +188,8 @@ dispatched by `family` and must not be merged by bare id.
 | **run-contract** | **8** | *will it silently change while running?* R-1 failure latched; R-2a failed write never marked complete; R-2b withdrawal needs a consumer-readable reason; R-2b-2 initializing ≠ "none"; R-3 missing input ⇒ incompatible; R-5 closed sets exhaustive / open sets tolerant; R-6 side effects idempotent per stable key; R-8 environment readiness (provider adapter / host service must exist **before** the call) | [docs/RUN-CONTRACT.md](docs/RUN-CONTRACT.md) |
 
 Total: **77** assertions (60 + 6 + 3 + 8). The run-contract ids are **not** a contiguous
-1…7 sequence — the code ids are `R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6` (that is all
-seven). S9 (log family) additionally reports a diagnosis category
+1…8 sequence — the code ids are `R-1 / R-2a / R-2b / R-2b-2 / R-3 / R-5 / R-6 / R-8` (that is all
+eight). S9 (log family) additionally reports a diagnosis category
 (`old-cursor-replay` / `concurrent-writer` / `format-mix`) with a confidence and the decision
 basis; the S9 verdict itself is unchanged.
 
@@ -210,7 +210,7 @@ the declared version promises.
 `docs/**/*.md` only. After a version bump or a runtime-code change, re-register:
 `pnpm identity:register` (source checkout only; the npm package does not ship `scripts/`).
 
-## Runtime contract (7 rules) — "will it silently change while running?"
+## Runtime contract (8 rules) — "will it silently change while running?"
 
 A **separate report family** (`run-contract`, exposed as `check --json` → `runContract`), again
 outside `ok` / exit codes. It ships assertion helpers for real run records:
@@ -224,6 +224,7 @@ outside `ok` / exit codes. It ships assertion helpers for real run records:
 | `R-3` | `assertFailClosed({ required, provided, result })` | any missing required input (field / file / context) ⇒ the verdict must be **incompatible**, with a visible reason naming the missing input |
 | `R-5` | `assertClosedSetExhaustive({ closedSet, covered })` / `assertOpenSetTolerant({ openSet, observations })` | own closed sets must be exhaustive (missing / extra values are red); external open sets must not be exhausted — unknown values must be traced, allowed by default and upgradeable |
 | `R-6` | `assertIdempotentSideEffects({ operations, keyField? })` | side effects execute at most once per stable idempotency key; later attempts must be cached / explicitly duplicated; no stable key ⇒ `ok: null` |
+| `R-8` | `assertEnvironmentReady({ required, available })` | environment readiness is checked **before** the call: the provider adapter must be registered / the host service resolvable; missing ⇒ refuse with an actionable prompt listing the missing items — no doomed request is ever sent, no silent fail-open |
 
 `checkRunContract({...})` runs them together and lists assertions you did not supply under
 `skipped`; when **none** ran, `ok` is `null` (unverifiable — never "pass"). Usage,
@@ -350,7 +351,6 @@ pnpm exec dsh-log-contract prewrite marker-write.json --log ~/.dsh/sessions/<id>
 - A baseline with error-level violations is rejected outright (the pre-surgery baseline must
   be green).
 - **Existing rows vs the candidate**: load-shape problems on **existing** rows (E12/E13, e.g. legacy events without `time`) are reported as warnings and **do not block** the write; anything the **candidate** introduces is still rejected.
-- **Existing rows vs the candidate**: load-shape problems on **existing** rows (E12/E13, e.g. legacy events without `time`) are reported as warnings and **do not block** the write; anything the **candidate** introduces is still rejected.
 - `seq` must be **omitted** (auto-assigned as `nextSeq`) or exactly `nextSeq` — a
   self-invented `seq` is rejected (`E11`); on the file side, delete-without-renumber and
   invented `seq` show up as gaps and are caught by `E2` / `S9`.
@@ -445,7 +445,7 @@ Three independent axes:
 |---|---|---|
 | package version | npm / `package.json` | see the badge above |
 | session format version | `header.version` in the log | v0–v4 |
-| report structure version | `schemaVersion` in `check --json` | **`"6"`** |
+| report structure version | `schemaVersion` in `check --json` | **`"8"`** |
 
 `schemaVersion` history (each step is additive; old consumers ignore unknown keys):
 
@@ -457,6 +457,8 @@ Three independent axes:
 | `"4"` | `runContract` section (3 rules) | v3 consumers ignore the section |
 | `"5"` | run-contract +R-2b / R-6 (5 rules) | v4 consumers ignore new rule entries |
 | `"6"` | run-contract +R-2b-2 / R-5 (7 rules); archive `unverifiable` on not-ready readers | v5 consumers ignore new rule entries |
+| `"7"` | `identity` double digests (+ID6: `runtimeDigest` / `packageDigest`) | v6 consumers ignore the added fields |
+| `"8"` | `E14` / `R-8` / `summary.providerCheck` | v7 consumers ignore the new rule entries and keys |
 
 - Package version, session format version and report schema version are **not**
   interchangeable; a docs-only change does not change the rule set or `schemaVersion`.

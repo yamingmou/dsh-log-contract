@@ -85,7 +85,7 @@
 | 键 | 形状 | 说明 |
 |---|---|---|
 | `runContract.family` | `"run-contract"` | 报告域（与 `error-expression` / `version-identity` 并列，靠 family 分派） |
-| `runContract.rules` | `[{id,severity,title,layer}]` | 规则目录（v4 = 3 条；v6 当前 = 7 条）：`R-1` 失败置位不清零 / `R-2a` 写失败不得标完整 / `R-2b` 撤回必须带消费方可读原因 / `R-2b-2` 初始化中不得按空值推"没有" / `R-3` 输入缺失⇒不兼容 / `R-5` 闭集穷尽·开集不穷尽 / `R-6` 副作用幂等（同键只执行一次） |
+| `runContract.rules` | `[{id,severity,title,layer}]` | 规则目录（v4 = 3 条；v8 当前 = 8 条）：`R-1` 失败置位不清零 / `R-2a` 写失败不得标完整 / `R-2b` 撤回必须带消费方可读原因 / `R-2b-2` 初始化中不得按空值推"没有" / `R-3` 输入缺失⇒不兼容 / `R-5` 闭集穷尽·开集不穷尽 / `R-6` 副作用幂等（同键只执行一次） / `R-8` 环境可用性前置（调用前验证依赖存在） |
 | `runContract.note` | `string` | 断言接口入口（`docs/RUN-CONTRACT.md`）；真实判定需调用方提供运行记录 |
 
 兼容性：**v3 消费者读 v4 报告**忽略未知键 `runContract` 即可；`ok`/`violations`/退出码语义未变。
