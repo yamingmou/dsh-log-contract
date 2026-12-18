@@ -99,7 +99,7 @@
       "version": "0.3.53",
       "digest": "sha256:9b1513f550a335c5760e233d9dad9ac27df04f37a27e3b8c90db3e6cd5219a25",
       "runtimeDigest": "sha256:9b1513f550a335c5760e233d9dad9ac27df04f37a27e3b8c90db3e6cd5219a25",
-      "packageDigest": "sha256:a443ae6c399b04354e56db15c44ecc038c932067051e3e3c282ff2e75cc60fc3",
+      "packageDigest": "sha256:fb0eefaaf0c86fd6a9ce6f60ba909f32fb9b20afb3bf3fda536ce2d60aa96c06",
       "note": "由 scripts/identity-register.mjs 登记（运行身份 = lib/**/*.js + bin/**/*.mjs 清单 hash；包内容 = npm pack 清单 hash）"
     }
   ]
