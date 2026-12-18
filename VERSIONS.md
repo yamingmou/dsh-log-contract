@@ -9,12 +9,13 @@
 > `npm view dsh-log-contract versions` + `dist-tags.latest` 核对），之后发布**不回写**本表——
 > 以 registry 为准。`已发` = registry 可见；`未发` = 仓库有 tag/记录但 registry 未见。
 > 0.3.6–0.3.20 逐版列出；0.3.21–0.3.26 为同一窗口的连续修复，合并为一行（不缺失）。
-> 当前 `package.json` 版本为 0.3.53。
+> 当前 `package.json` 版本为 0.3.55。
 
 | 包版本 | 日期 | npm 状态 | `schemaVersion` | 一句话变化 |
 |---|---|---|---|---|
-| 0.3.53 | 2026-12-19 | 已撤回（npm staged 未 approve；内容与终稿不一致） | 声明范围放宽支持 0.3.0-rc.3；文档模板已随 0.3.54 对齐 |
-| 0.3.54 | 2026-12-19 | 未发布 npm | 文档契约生成模板/生成物/VERSIONS 指针与 0.3.53 对齐；无行为变化 |
+| 0.3.53 | 2026-12-19 | 已撤回（npm staged 未 approve；内容与终稿不一致） | `"8"` | 声明范围放宽支持 0.3.0-rc.3；文档模板已随 0.3.54 对齐 |
+| 0.3.54 | 2026-12-19 | 已撤回（npm staged 未 approve；包内 VERSIONS 行缺列） | `"8"` | 文档契约生成模板/生成物/VERSIONS 指针与 0.3.53 对齐；无行为变化 |
+| 0.3.55 | 2026-12-19 | 未发布 npm | `"8"` | VERSIONS 指针与列补齐；identity 与包摘要对齐（无行为变化） |
 | 0.3.51 | 2026-12-04 | 待发（本次） | `"8"` | 新增 R-8 环境可用性前置（provider adapter 缺失 ⇒ 调用前拒绝）+ 体检项 E14（声明 provider 无 adapter ⇒ 红）；`--providers` / `summary.providerCheck` |
 | 0.3.50 | 2026-12-04 | 待发（本次） | `"7"` | 新增 `migrate-legacy-rows`（既有行缺 time 一次性迁移；dry-run 默认、备份/回滚/幂等、活文件拒绝） |
 | 0.3.49 | 2026-12-04 | 待发（本次） | `"7"` | 修复既有行 E12/E13 阻断写入：既有行降级为 warning（origin=existing），仅候选新违规硬拒；CLI 基线门同步 |
