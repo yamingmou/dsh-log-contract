@@ -238,7 +238,7 @@ positive/negative examples and open items are in [docs/RUN-CONTRACT.md](docs/RUN
 |---|---|---|
 | Host package | `@deepseek-ai/dsh-session@0.2.0-rc.2` | the version this rule set is developed and CI-tested against |
 | Session format | **v4** (`SESSION_FORMAT_VERSION = 4`) | v4 uses the runtime vocabulary + official `foldSurface` final check |
-| Declared range | `^0.1.0-rc.7 || ^0.1.5-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1` | installable — a declared range is **not** a per-version verification |
+| Declared range | `^0.1.0-rc.7 || ^0.1.5-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || >=0.3.0-0 <0.4.0-0` | installable — a declared range is **not** a per-version verification |
 | Known formats | 0 / 1 / 2 / 3 / 4 | 0–2 are supported by this package's **vendored** vocabulary + local equivalent fold (`legacyFoldSurface`), independent of the host |
 
 **What happens on unverified versions (detected at runtime — never silently judged by stale rules):**
@@ -464,7 +464,7 @@ Three independent axes:
   interchangeable; a docs-only change does not change the rule set or `schemaVersion`.
 - Version map: [VERSIONS.md](VERSIONS.md). Per-release notes: [CHANGELOG.md](CHANGELOG.md).
 - Host support: tested against `@deepseek-ai/dsh-session` **0.2.0-rc.2**; declared peer range
-  `^0.1.0-rc.7 || ^0.1.5-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1`. A file newer than the host
+  `^0.1.0-rc.7 || ^0.1.5-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || >=0.3.0-0 <0.4.0-0`. A file newer than the host
   supports is reported as *not assessable* (exit 3, read-only), never judged by stale rules.
 
 ## FAQ

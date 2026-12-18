@@ -13,6 +13,7 @@
 
 | 包版本 | 日期 | npm 状态 | `schemaVersion` | 一句话变化 |
 |---|---|---|---|---|
+| 0.3.53 | 2026-12-19 | 未发布 npm | 声明范围放宽支持 0.3.0-rc.3（issue #9） |
 | 0.3.51 | 2026-12-04 | 待发（本次） | `"8"` | 新增 R-8 环境可用性前置（provider adapter 缺失 ⇒ 调用前拒绝）+ 体检项 E14（声明 provider 无 adapter ⇒ 红）；`--providers` / `summary.providerCheck` |
 | 0.3.50 | 2026-12-04 | 待发（本次） | `"7"` | 新增 `migrate-legacy-rows`（既有行缺 time 一次性迁移；dry-run 默认、备份/回滚/幂等、活文件拒绝） |
 | 0.3.49 | 2026-12-04 | 待发（本次） | `"7"` | 修复既有行 E12/E13 阻断写入：既有行降级为 warning（origin=existing），仅候选新违规硬拒；CLI 基线门同步 |

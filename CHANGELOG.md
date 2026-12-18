@@ -1,3 +1,7 @@
+## [0.3.53] — 2026-12-19
+
+- 兼容：声明与基线放宽到支持 DeepSeek Harness **0.3.0-rc.3**（DSH NEXT 2.0.29-next）；旧版本范围保持
+
 ## [0.3.51] — 2026-12-04
 
 - 新增 **R-8 环境可用性前置**（run-contract）：调用前验证依赖存在（provider adapter / 宿主服务），缺项 ⇒ 拒绝执行并列出缺失（`assertEnvironmentReady`）；未声明依赖/环境未知 ⇒ `ok:null`（不冒充通过）
